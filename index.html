@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dragon Knight · 3D WebGL2 龍騎士飛行</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e1417">
+<meta name="description" content="A short film with music: a girl flies on a broom over clouds, meadows, the sea and a glowing forest. The page draws every picture while the film runs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23223740'/%3E%3Ccircle cx='21.500' cy='10' r='5.500' fill='%23f3ecdc'/%3E%3Cpath d='M4 24.500 20 17l1 2L5 26z' fill='%23d9b98a'/%3E%3Cpath d='M19 14.500 29 12l1 7-9 2z' fill='%23c8392f'/%3E%3C/svg%3E">
+<style>
+/* one dark look in both colour schemes: the film is the light in the room */
+:root{color-scheme:dark;--bg:#0e1417;--well:#1a2429;--ink:#eff1ec;--dim:#a9b8b9;--red:#c8392f;--mark:#ee6054;--pad:clamp(10px,2.2vmin,24px);--strip:52px;--under:124px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+button,select,input{font:inherit;color:inherit;margin:0}
+:focus{outline:none}
+:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px rgba(0,0,0,.55)}
+
+/* picture with the controls under it; the picture is as wide as window and controls allow */
+#film{height:100vh;height:100dvh;display:grid;align-content:center;justify-content:center;grid-template-columns:min(100vw - 2*var(--pad),(100vh - var(--under) - 2*var(--pad))*16/9);grid-template-columns:min(100vw - 2*var(--pad),(100dvh - var(--under) - 2*var(--pad))*16/9);background:var(--bg);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:linear-gradient(#1f3440,#3f5361 48%,#7d6f78 72%,#b38f7f);container-type:inline-size;-webkit-user-select:none;user-select:none}
+#stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#poster{transition:opacity .35s}
+#film.idle #c{opacity:0}
+
+/* start */
+#cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:5% 5.500%;background:linear-gradient(to top,rgba(9,14,17,.86),rgba(9,14,17,.42) 46%,rgba(9,14,17,0) 80%);transition:opacity .35s}
+h1{margin:0;font:400 clamp(27px,7vw,76px)/1.04 "Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L",P052,Georgia,serif;font-size:clamp(27px,6.400cqw,84px);text-wrap:balance}
+#about{margin:.5em 0 0;max-width:34em;font-size:clamp(14px,1.750cqw,20px);color:#dfe5e1}
+#start{display:inline-flex;align-items:center;gap:.55em;margin:1em 0 0;min-height:52px;padding:0 1.500em 0 1.150em;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:600;font-size:clamp(17px,2cqw,23px);cursor:pointer}
+#start svg{width:1.450em;height:1.450em}
+#start:hover{background:#d6473c}
+#start[aria-busy=true]{background:#5b2b29}
+#status{margin:.8em 0 0;min-height:1.450em;font-size:clamp(14px,1.550cqw,17px);color:#dfe5e1}
+#film.fail #start{background:#3a4a51}
+#film.fail #cover{background:rgba(9,14,17,.8)}
+#film.fail h1{order:-2}#film.fail #status{order:-1;max-width:40em}
+
+/* controls */
+#ui{position:relative;padding-top:12px;transition:opacity .3s}
+#strip{position:relative;height:var(--strip);cursor:pointer;touch-action:none}
+#segs{display:flex;gap:3px;height:100%}
+#segs>div{display:flex;overflow:hidden;border-radius:5px;background:var(--well);position:relative}
+#segs canvas{flex:1 1 0;width:0;height:100%;object-fit:cover;animation:come .5s}
+#segs>.now::after{content:"";position:absolute;inset:0;background:#4b626c;animation:wait 1.300s ease-in-out infinite alternate}
+@keyframes come{from{opacity:0}}
+@keyframes wait{from{opacity:.1}to{opacity:.8}}
+#veil{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:5px}
+#veil i{position:absolute;inset:0;background:var(--bg);opacity:.62;transform-origin:100% 50%}
+#head{position:absolute;top:-4px;bottom:-4px;left:0;width:0;pointer-events:none}
+#head::before{content:"";position:absolute;inset:0 -1.500px;background:var(--mark);border-radius:2px;box-shadow:0 0 0 1px rgba(9,14,17,.55)}
+#head::after{content:"";position:absolute;left:-7px;top:-5px;width:14px;height:14px;border-radius:50%;background:var(--mark);box-shadow:0 0 0 2px rgba(9,14,17,.55)}
+#seek{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+#ring{position:absolute;inset:-5px;border-radius:9px;pointer-events:none}
+#seek:focus-visible~#ring{outline:2px solid #fff}
+#tip{position:absolute;left:0;bottom:calc(100% + 9px);padding:3px 10px;border-radius:7px;background:#eff1ec;color:#10181b;font-size:14px;white-space:nowrap;pointer-events:none;opacity:0;font-variant-numeric:tabular-nums}
+#tip.on{opacity:1}
+#row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding-top:12px}
+#row button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+#row svg{width:26px;height:26px}
+svg{fill:currentColor;flex:none}
+#play{background:var(--well)!important}
+#time{padding:0 6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#time span{color:var(--dim)}
+.gap{flex:1}
+select{-webkit-appearance:none;appearance:none;height:44px;max-width:100%;padding:0 32px 0 13px;border:0;border-radius:9px;cursor:pointer;text-overflow:ellipsis;
+ background:linear-gradient(45deg,transparent 50%,var(--dim) 50%) calc(100% - 18px) 20px/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--dim) 50%) calc(100% - 12px) 20px/6px 6px no-repeat,var(--well)}
+option{background:#1a2429;color:#eff1ec}
+#size{min-width:9em}
+#vol{-webkit-appearance:none;appearance:none;width:92px;height:44px;background:none;cursor:pointer;--v:100%}
+#vol::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--v),#4a5a60 0)}
+#vol::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--v),#4a5a60 0)}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--ink)}
+#vol::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ink)}
+@media(hover:hover){#row button:hover{background:#2b393f!important}select:hover{background-color:#26343a}}
+@media(hover:none){#vol{display:none}}
+
+/* a short message while the film runs */
+#note{position:absolute;left:50%;top:16px;max-width:min(90%,44em);padding:8px 16px;border-radius:9px;background:rgba(9,14,17,.82);font-size:15px;transform:translateX(-50%);transition:opacity .3s;pointer-events:none}
+#note:empty{opacity:0}
+
+#told{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* before the first start only the strip is there */
+#film.idle #row{visibility:hidden}
+#film.idle #head,#film.idle #veil{display:none}
+#film.idle #strip{cursor:default}
+
+/* narrow: scene and size on a line of their own */
+@media(max-width:620px){:root{--strip:44px;--under:176px}#vol{display:none}#film select{flex:1 1 40%;order:9}#row{column-gap:6px}#stage{border-radius:6px}}
+@media(max-width:440px){#about span{display:none}#start{min-height:46px}}
+
+/* low windows and full screen: controls lie on the picture */
+#film.over{grid-template-columns:min(100vw,100vh*16/9);grid-template-columns:min(100vw,100dvh*16/9);position:relative;background:#000}
+#film.over #stage{border-radius:0}
+#film.over #ui{position:absolute;left:0;right:0;bottom:0;padding:44px max(16px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(to top,rgba(5,8,10,.88),rgba(5,8,10,.55) 60%,transparent)}
+#film.over{--strip:38px}
+#film.over #row{padding-top:6px}
+#film.over #play,#film.over select{background-color:rgba(255,255,255,.13)!important}
+#film.over.idle #ui{background:none;padding-bottom:12px}
+#film.over.idle #row{display:none}
+#film.over.idle #cover{padding-bottom:calc(3% + 66px)}
+#film.over #veil i{background:#05080a}
+
+/* while the film runs everything but the picture steps back */
+#film.calm #ui{opacity:0;pointer-events:none}
+#film.calm{cursor:none}
+/* Dragon Knight Game Mode HUD & Controls */
+#film.dk-game{--under:0px;grid-template-columns:min(100vw - 2*var(--pad),(100dvh - 2*var(--pad))*16/9)}
+#film.dk-game #ui{display:none}
+#cover-btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:1em;align-items:center}
+#cover-btns #start{margin:0;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28)}
+#cover-btns #start:hover{background:rgba(255,255,255,.24)}
+#dk-start{display:inline-flex;align-items:center;gap:.55em;min-height:52px;padding:0 1.45em;border:0;border-radius:999px;background:linear-gradient(135deg,#d83a2c,#f08328);color:#fff;font-weight:700;font-size:clamp(16px,2cqw,22px);cursor:pointer;box-shadow:0 8px 28px rgba(224,72,38,.42);transition:transform .15s,filter .15s}
+#dk-start:hover{transform:translateY(-1px);filter:brightness(1.08)}
+#dk-hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:16px 18px;font-size:13px}
+#dk-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+#dk-worlds{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto}
+#dk-worlds button,.dk-pill{padding:7px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(10,16,22,.62);backdrop-filter:blur(10px);color:#eef3f7;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+#dk-worlds button:hover,.dk-pill:hover{background:rgba(36,48,60,.82);border-color:rgba(255,255,255,.42)}
+#dk-worlds button.on{background:linear-gradient(135deg,rgba(218,58,42,.88),rgba(240,136,42,.88));border-color:rgba(255,214,140,.75);color:#fff;box-shadow:0 4px 16px rgba(235,96,42,.35)}
+#dk-stats{display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:auto}
+.dk-chip{padding:6px 11px;border-radius:999px;background:rgba(10,16,22,.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.15);font-variant-numeric:tabular-nums;color:#dce6ec}
+.dk-chip b{color:#ffcf6e;margin-left:4px}
+#dk-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+#dk-keys{padding:8px 14px;border-radius:12px;background:rgba(10,16,22,.58);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);color:#d4e0e6;font-size:12.5px;line-height:1.5}
+#dk-keys kbd{display:inline-block;padding:1px 6px;margin:0 2px;border-radius:5px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;font-family:inherit;font-size:11.5px;font-weight:600}
+#dk-fire-btn{pointer-events:auto;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,190,110,.55);background:linear-gradient(135deg,rgba(220,56,28,.85),rgba(248,142,32,.85));color:#fff;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 4px 18px rgba(238,94,30,.38);user-select:none}
+#dk-fire-btn:active{transform:scale(.96);filter:brightness(1.2)}
+.dk-bar-btn{width:auto!important;padding:0 14px!important;border-radius:9px!important;background:var(--well)!important;font-size:13.5px;font-weight:600;height:44px}
+#film.fail #dk-hud{display:none!important}
+@media(max-width:760px){#dk-hud{padding:8px 10px;font-size:11px}#dk-worlds button,.dk-pill,.dk-chip{padding:4px 8px;font-size:11px}#dk-keys{display:none}#dk-fire-btn{padding:7px 12px;font-size:12px}}
+@media(forced-colors:active){#strip{forced-color-adjust:none}select{-webkit-appearance:auto;appearance:auto}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#segs>.now::after{opacity:.5}}
+</style>
+</head>
+<body>
+<main id="film" class="idle">
+ <div id="stage">
+  <canvas id="c" width="1280" height="720" role="img" aria-label="Dragon Knight 3D Flight"></canvas>
+  <canvas id="poster" width="16" height="9" aria-hidden="true" hidden></canvas>
+  <div id="cover">
+   <h1>Dragon Knight</h1>
+   <p id="about"><span>純 WebGL2 3D 龍騎士自由飛行改造版（基於 Magic-Girl 世界引擎）。</span>騎乘飛龍翱翔夜景海港城、日落雲海、粉色花海與蒸汽火車峽谷，支援物理披風、逆光龍翼與龍息噴火。</p>
+   <div id="cover-btns">
+    <button id="dk-start" type="button">🐉 開始龍騎士試飛</button>
+    <button id="start" type="button" aria-describedby="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>原作電影模式</span></button><a href="./lite.html" style="display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 1.2em;border-radius:999px;border:1px solid rgba(255,215,140,.45);background:rgba(16,24,34,.68);color:#ffe4a8;text-decoration:none;font-weight:600;font-size:15px">⚡ 極速輕量版 (34 KB)</a>
+   </div>
+   <p id="status"></p>
+  </div>
+  <div id="dk-hud" hidden>
+   <div id="dk-top">
+    <div id="dk-worlds">
+     <button type="button" data-world="E" class="on">1 夜景海港城</button>
+     <button type="button" data-world="S">2 日落雲海</button>
+     <button type="button" data-world="C">3 粉色花海</button>
+     <button type="button" data-world="I">4 蒸汽火車峽谷</button>
+    </div>
+    <div id="dk-stats">
+     <span class="dk-chip">速度<b id="dk-spd">115 km/h</b></span>
+     <span class="dk-chip">高度<b id="dk-alt">82 m</b></span>
+     <span class="dk-chip">符文環<b id="dk-rings">0 / 10</b></span>
+     <span class="dk-chip" id="dk-fps">60 FPS</span>
+     <button id="dk-reset" type="button" class="dk-pill" title="重置位置 (R)">🔄 重置</button>
+     <button id="dk-mode" type="button" class="dk-pill" title="切換模式 (Tab)">🎬 切換原作電影</button>
+    </div>
+   </div>
+   <div id="dk-bottom">
+    <div id="dk-keys">
+     <kbd>W</kbd><kbd>S</kbd> 爬升/俯衝 · <kbd>A</kbd><kbd>D</kbd> 或拖曳滑鼠 壓彎轉向 · <kbd>Shift</kbd> 俯衝衝刺 · <kbd>Space</kbd> 龍息噴火 · <kbd>E</kbd> 強拍翼 · <kbd>1-4</kbd> 切換世界 · <kbd>H</kbd> 隱藏介面
+    </div>
+    <button id="dk-fire-btn" type="button">🔥 龍息噴火</button>
+   </div>
+  </div>
+  <div id="note" role="status"></div><p id="told" role="status"></p>
+ </div>
+ <div id="ui">
+  <div id="strip">
+   <div id="segs" aria-hidden="true"></div><div id="veil"><i></i></div>
+   <input id="seek" type="range" min="0" max="2743" step="1" value="0" aria-label="Position in the film" disabled><div id="ring"></div><div id="head"></div>
+   <div id="tip" aria-hidden="true"></div>
+  </div>
+  <div id="row">
+   <button id="play" type="button" aria-label="Play" title="Play (space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+   <div id="time"><b style="font-weight:600">0:00</b> <span>/ 1:31</span></div>
+   <select id="scene" aria-label="Scene"></select>
+   <button id="dk-rider" type="button" class="dk-bar-btn">角色：🐉 龍騎士</button>
+   <button type="button" class="dk-bar-btn" onclick="FLIGHT_GAME.enterGame()">🐉 自由飛行</button>
+   <div class="gap"></div>
+   <button id="mute" type="button" aria-label="Sound off" title="Sound off (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+   <input id="vol" type="range" min="0" max="100" value="100" aria-label="Volume">
+   <select id="size" aria-label="Picture size"><option value="0">Auto</option><option value="1080">1080p</option><option value="720">720p</option><option value="360">Half size</option></select>
+   <button id="full" type="button" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+  </div>
+ </div>
+</main>
+<noscript><p style="position:fixed;inset:auto 0 0;padding:16px;text-align:center">The film is drawn by a script. Please allow scripts for this page.</p></noscript>
+<script>
+const ASSETS={};
+{
+ const at=id=>document.getElementById(id), say=at('status'), dkBtn=at('dk-start'), filmBtn=at('start');
+ const FILES=[["data/00.js",2073224],["data/01.js",6616555],["data/02.js",1712006],["data/03.js",1892522],["data/04.js",2097719],["data/05.js",707273],["data/06.js",2068136],["data/07.js",995142],["data/08.js",1680848],["data/09.js",702260],["data/10.js",2376656],["data/11.js",989512],["data/12.js",2271816],["data/13.js",1014235],["app.js",5728321]], total=FILES.reduce((s,f)=>s+f[1],0);
+ let got=0, wantGame=false, wantFilm=false;
+ const onGame=()=>{ wantGame=true; wantFilm=false; dkBtn.textContent='🐉 載入完成後自動起飛...'; };
+ const onFilm=()=>{ wantFilm=true; wantGame=false; filmBtn.setAttribute('aria-busy','true'); };
+ dkBtn.addEventListener('click', onGame);
+ filmBtn.addEventListener('click', onFilm);
+ const add=n=>{ got+=n; say.textContent='正在載入高畫質 3D 世界資源：'+Math.min(99,Math.floor(got/total*100))+'%'; };
+ add(0);
+ async function fetchText([f]){
+  for(let attempt=1;;attempt++){
+   let mine=0;
+   try{
+    const r=await fetch(f); if(!r.ok) throw new Error(f+' HTTP '+r.status);
+    const reader=r.body.getReader(), dec=new TextDecoder();
+    let txt='';
+    for(;;){ const {done,value}=await reader.read(); if(done) return txt+dec.decode(); mine+=value.length; add(value.length); txt+=dec.decode(value,{stream:true}); }
+   }catch(err){
+    add(-mine); if(attempt>3) throw err; await new Promise(r=>setTimeout(r,600*attempt));
+   }
+  }
+ }
+ const run=code=>{ const s=document.createElement('script'); s.textContent=code; document.body.append(s); s.remove(); };
+ Promise.all(FILES.map(fetchText)).then(async chunks=>{
+  const code=chunks.pop();
+  for(const chunk of chunks){ run(chunk); await new Promise(r=>setTimeout(r,0)); }
+  dkBtn.removeEventListener('click', onGame);
+  filmBtn.removeEventListener('click', onFilm);
+  dkBtn.textContent='🐉 開始龍騎士試飛';
+  say.textContent='正在初始化 WebGL 2 著色器...';
+  run(code);
+  if(wantGame && typeof FLIGHT_GAME!=='undefined') FLIGHT_GAME.enterGame('E');
+  else if(wantFilm) filmBtn.click();
+ }).catch(err=>{
+  console.error(err);
+  say.textContent='資源載入失敗，請重新整理頁面，或試試右上角的「極速輕量版」。';
+ });
+}
+</script>
+</body>
+</html>
