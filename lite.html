@@ -3,33 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Dragon Knight · 3D WebGL2 龍騎士自由飛行</title>
+<title>Dragon Knight · 3D 電影畫質龍騎士自由飛行 (KanaWorks 光影升級版)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
-html,body{width:100%;height:100%;overflow:hidden;background:#090d14;color:#eef3f7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;touch-action:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#070c14;color:#eef4f9;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans TC","PingFang HK",sans-serif;touch-action:none}
 #wrap{position:relative;width:100%;height:100%;overflow:hidden}
 canvas{display:block;width:100%;height:100%;cursor:grab}
 canvas:active{cursor:grabbing}
-#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:14px 16px}
+#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:14px 16px;transition:opacity .25s}
 #top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
 #worlds,#stats{display:flex;gap:6px;flex-wrap:wrap;align-items:center;pointer-events:auto}
-.btn,.chip{padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(9,14,22,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#eef4f8;font-size:12.5px;font-weight:600;line-height:1.2}
-.btn{cursor:pointer;transition:transform .12s,background .15s,border-color .15s}
-.btn:hover{background:rgba(32,44,62,.82);border-color:rgba(255,255,255,.4)}
+.btn,.chip{padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.20);background:rgba(8,14,24,.64);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#eef5fa;font-size:12.5px;font-weight:600;line-height:1.2;text-decoration:none}
+.btn{cursor:pointer;transition:transform .12s,background .15s,border-color .15s,box-shadow .15s}
+.btn:hover{background:rgba(28,44,68,.84);border-color:rgba(255,255,255,.42)}
 .btn:active{transform:scale(.96)}
-.btn.on{background:linear-gradient(135deg,rgba(220,56,36,.92),rgba(244,136,36,.92));border-color:rgba(255,222,150,.8);color:#fff;box-shadow:0 4px 16px rgba(236,92,36,.38)}
-.chip{font-variant-numeric:tabular-nums;color:#d6e2ea}
-.chip b{color:#ffd16e;margin-left:4px}
+.btn.on{background:linear-gradient(135deg,rgba(16,138,188,.92),rgba(28,192,176,.92));border-color:rgba(190,248,255,.85);color:#fff;box-shadow:0 4px 16px rgba(20,170,196,.42)}
+.btn.fire-on{background:linear-gradient(135deg,rgba(220,56,36,.92),rgba(244,136,36,.92));border-color:rgba(255,222,150,.8);color:#fff;box-shadow:0 4px 16px rgba(236,92,36,.38)}
+.btn.compare-before{background:linear-gradient(135deg,rgba(110,120,136,.88),rgba(78,88,104,.88));border-color:rgba(255,255,255,.5);color:#fff}
+.btn.compare-after{background:linear-gradient(135deg,rgba(235,112,32,.92),rgba(248,176,48,.92));border-color:rgba(255,235,168,.88);color:#fff;box-shadow:0 4px 16px rgba(240,140,36,.4)}
+.chip{font-variant-numeric:tabular-nums;color:#d6e4ee}
+.chip b{color:#ffd470;margin-left:4px}
+#vFps{color:#8ff5c6}
+
+/* KanaWorks Live Visual Tuning Studio (lil-gui style drawer) */
+#studio{position:absolute;top:60px;right:16px;width:288px;max-height:calc(100% - 140px);overflow-y:auto;padding:13px 14px;border-radius:16px;background:rgba(8,14,24,.78);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.18);box-shadow:0 12px 36px rgba(0,0,0,.45);pointer-events:auto;transition:transform .22s ease,opacity .22s ease;z-index:10}
+#studio.hide{transform:translateX(320px);opacity:0;pointer-events:none}
+#studio h3{font-size:13px;font-weight:700;letter-spacing:.03em;color:#fff;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.12)}
+#studio .sub{font-size:11px;color:#93b0c8;font-weight:500}
+.st-sec{margin-bottom:10px;padding-bottom:9px;border-bottom:1px solid rgba(255,255,255,.10)}
+.st-sec:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+.st-label{font-size:11px;font-weight:700;color:#8cc8e8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px}
+.tog{display:flex;justify-content:space-between;align-items:center;padding:5px 2px;font-size:12px;color:#e3edf5;cursor:pointer}
+.tog input{accent-color:#26c6da;width:15px;height:15px;cursor:pointer}
+.sld{margin:6px 0}
+.sld-head{display:flex;justify-content:space-between;font-size:11.5px;color:#cfe0ec;margin-bottom:3px}
+.sld-head span:last-child{color:#ffd470;font-variant-numeric:tabular-nums;font-weight:600}
+.sld input[type=range]{width:100%;accent-color:#26c6da;height:4px;cursor:pointer}
+.compare-row{display:flex;gap:6px;margin-bottom:6px}
+.compare-row button{flex:1;padding:7px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#e6f0f7;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .15s}
+.compare-row button.active-after{background:linear-gradient(135deg,#0ea5c6,#14b8a6);border-color:#99f6e4;color:#fff}
+.compare-row button.active-before{background:linear-gradient(135deg,#64748b,#475569);border-color:#cbd5e1;color:#fff}
+.perf-bar{display:flex;justify-content:space-between;font-size:11px;color:#9eb8cc;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.06);padding:6px 9px;border-radius:9px}
+.perf-bar b{color:#8ff5c6}
+
 #bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
-#keys{padding:8px 14px;border-radius:12px;background:rgba(9,14,22,.56);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);color:#d2dfe8;font-size:12px;line-height:1.55}
-#keys kbd{display:inline-block;padding:1px 6px;margin:0 2px;border-radius:5px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:11px;font-weight:700}
+#keys{padding:8px 14px;border-radius:12px;background:rgba(8,14,24,.58);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);color:#d6e4ee;font-size:12px;line-height:1.55}
+#keys kbd{display:inline-block;padding:1px 6px;margin:0 2px;border-radius:5px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.24);color:#fff;font-size:11px;font-weight:700}
 #actions{display:flex;gap:8px;pointer-events:auto}
 #fireBtn{padding:10px 18px;border-radius:999px;border:1px solid rgba(255,196,118,.6);background:linear-gradient(135deg,rgba(224,52,24,.9),rgba(250,146,32,.9));color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;box-shadow:0 4px 18px rgba(242,96,28,.4)}
 #boostBtn{padding:10px 15px;border-radius:999px;border:1px solid rgba(130,210,255,.45);background:linear-gradient(135deg,rgba(24,96,190,.82),rgba(46,162,232,.82));color:#fff;font-weight:700;font-size:13.5px;cursor:pointer}
-#banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 24px;border-radius:999px;background:rgba(9,14,22,.72);backdrop-filter:blur(10px);border:1px solid rgba(255,215,130,.45);color:#fff;font-size:15px;font-weight:600;letter-spacing:.03em;opacity:0;pointer-events:none;transition:opacity .35s}
+#banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 26px;border-radius:999px;background:rgba(8,14,24,.76);backdrop-filter:blur(12px);border:1px solid rgba(175,240,255,.48);color:#fff;font-size:15px;font-weight:700;letter-spacing:.03em;opacity:0;pointer-events:none;transition:opacity .35s;text-align:center}
 #banner.show{opacity:1}
 #err{position:absolute;inset:0;display:none;place-items:center;padding:24px;background:#0a0f16;text-align:center}
-@media(max-width:740px){#hud{padding:8px 10px}.btn,.chip{padding:5px 9px;font-size:11.5px}#keys{display:none}#fireBtn,#boostBtn{padding:8px 13px;font-size:12.5px}}
+@media(max-width:740px){#hud{padding:8px 10px}.btn,.chip{padding:5px 9px;font-size:11.5px}#keys{display:none}#studio{width:254px;top:52px;right:10px}#fireBtn,#boostBtn{padding:8px 13px;font-size:12.5px}}
 </style>
 </head>
 <body>
@@ -38,23 +64,60 @@ canvas:active{cursor:grabbing}
  <div id="hud">
   <div id="top">
    <div id="worlds">
-    <button class="btn on" data-w="E">1 夜景海港城</button>
-    <button class="btn" data-w="S">2 日落雲海</button>
-    <button class="btn" data-w="C">3 粉色花海</button>
-    <button class="btn" data-w="I">4 蒸汽火車峽谷</button>
+    <button class="btn on" data-w="W">1 夏日鳥居海灣</button>
+    <button class="btn" data-w="E">2 夜景海港城</button>
+    <button class="btn" data-w="S">3 日落雲海</button>
+    <button class="btn" data-w="C">4 粉色花海</button>
+    <button class="btn" data-w="I">5 蒸汽火車峽谷</button>
    </div>
    <div id="stats">
     <span class="chip">速度<b id="vSpd">115 km/h</b></span>
-    <span class="chip">高度<b id="vAlt">82 m</b></span>
+    <span class="chip">高度<b id="vAlt">42 m</b></span>
     <span class="chip">符文環<b id="vRng">0 / 10</b></span>
     <span class="chip" id="vFps">60 FPS</span>
+    <button class="btn compare-after" id="bCompare" title="一鍵對比原版簡陋背景 vs 電影畫質 (B)">✨ After 電影畫質</button>
+    <button class="btn" id="bStudio" title="打開光影調校面板 (G)">🎨 畫質調校</button>
     <button class="btn" id="bSfx" title="開關音效 (M)">🔊</button>
     <button class="btn" id="bReset" title="重置位置 (R)">🔄</button>
    </div>
   </div>
+
+  <!-- KanaWorks Live Visual Studio Drawer -->
+  <div id="studio" class="hide">
+   <h3><span>🎨 光影畫質調校 Studio</span><span class="sub">G 鍵開關</span></h3>
+   <div class="st-sec">
+    <div class="st-label">⚡ 即時 Before / After 對比</div>
+    <div class="compare-row">
+     <button id="btnBefore">Before 青い床</button>
+     <button id="btnAfter" class="active-after">After 電影畫質</button>
+    </div>
+    <div class="perf-bar">
+     <span>幀率 <b id="pFps">60 FPS</b></span>
+     <span>耗時 <b id="pMs">16.6 ms</b></span>
+     <span>光點 <b id="pPts">9,000</b></span>
+    </div>
+   </div>
+   <div class="st-sec">
+    <div class="st-label">🧪 KanaWorks 核心技法開關</div>
+    <label class="tog"><span>🌊 水深透光＋即時鏡面反射</span><input type="checkbox" id="fxWater" checked></label>
+    <label class="tog"><span>✨ 9,000 海面玉ボケ光點</span><input type="checkbox" id="fxBokeh" checked></label>
+    <label class="tog"><span>☁️ 體積雲＋大氣空氣感</span><input type="checkbox" id="fxClouds" checked></label>
+    <label class="tog"><span>🌿 木漏れ日搖曳樹影＋風動植披</span><input type="checkbox" id="fxKomorebi" checked></label>
+    <label class="tog"><span>🎬 電影景深 DoF＋光暈 Bloom</span><input type="checkbox" id="fxPost" checked></label>
+   </div>
+   <div class="st-sec">
+    <div class="st-label">🎛️ 實時光影參數 (lil-gui 風格)</div>
+    <div class="sld"><div class="sld-head"><span>☀️ 太陽高度角</span><span id="valSun">34°</span></div><input type="range" id="slSun" min="8" max="68" step="1" value="34"></div>
+    <div class="sld"><div class="sld-head"><span>🌫️ 大氣空氣霧感</span><span id="valHaze">1.00</span></div><input type="range" id="slHaze" min="0" max="2.2" step="0.05" value="1.0"></div>
+    <div class="sld"><div class="sld-head"><span>💎 海水清澈透光</span><span id="valClarity">1.00</span></div><input type="range" id="slClarity" min="0.2" max="1.8" step="0.05" value="1.0"></div>
+    <div class="sld"><div class="sld-head"><span>🔆 玉ボケ閃耀強度</span><span id="valBokeh">1.00</span></div><input type="range" id="slBokeh" min="0" max="2.2" step="0.05" value="1.0"></div>
+    <div class="sld"><div class="sld-head"><span>📷 電影景深強度</span><span id="valDof">0.55</span></div><input type="range" id="slDof" min="0" max="1.6" step="0.05" value="0.55"></div>
+   </div>
+  </div>
+
   <div id="bottom">
    <div id="keys">
-    <kbd>W</kbd><kbd>S</kbd> 爬升/俯衝 · <kbd>A</kbd><kbd>D</kbd> 或拖曳滑鼠 壓彎轉向 · <kbd>Shift</kbd> 龍翼衝刺 · <kbd>Space</kbd> 龍息噴火 · <kbd>E</kbd> 強拍翼 · <kbd>1-4</kbd> 切換世界 · <kbd>H</kbd> 隱藏介面
+    <kbd>W</kbd><kbd>S</kbd> 爬升/俯衝 · <kbd>A</kbd><kbd>D</kbd> 或拖曳滑鼠 轉向 · <kbd>Shift</kbd> 衝刺 · <kbd>Space</kbd> 龍息噴火 · <kbd>1-5</kbd> 切換世界 · <kbd>B</kbd> Before/After對比 · <kbd>G</kbd> 畫質面板 · <kbd>H</kbd> 隱藏UI
    </div>
    <div id="actions">
     <button id="boostBtn">⚡ 衝刺</button>
@@ -69,7 +132,7 @@ canvas:active{cursor:grabbing}
 (() => {
 'use strict';
 
-// ======================== MATH UTILITIES ========================
+// ======================== MATH & DETERMINISTIC NOISE ========================
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, sqrt = Math.sqrt, abs = Math.abs, min = Math.min, max = Math.max, exp = Math.exp, floor = Math.floor;
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -106,7 +169,8 @@ const M = {
   const x = [m[0]*q, m[1]*q, m[2]*q], y = [m[4]*q, m[5]*q, m[6]*q], z = [m[8]*q, m[9]*q, m[10]*q];
   return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -V.dot(x,t),-V.dot(y,t),-V.dot(z,t),1];
  },
- persp: (F, asp, n, f) => [F/asp,0,0,0, 0,F,0,0, 0,0,(f+n)/(n-f),-1, 0,0,2*f*n/(n-f),0]
+ persp: (F, asp, n, f) => [F/asp,0,0,0, 0,F,0,0, 0,0,(f+n)/(n-f),-1, 0,0,2*f*n/(n-f),0],
+ reflY: h => [1,0,0,0, 0,-1,0,0, 0,0,1,0, 0,2*h,0,1]
 };
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hash2(x, z) { const s = sin(x * 127.1 + z * 311.7) * 43758.5453; return s - floor(s); }
@@ -115,7 +179,102 @@ function noise2(x, z) {
  const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
  return mix(mix(hash2(i, j), hash2(i + 1, j), u), mix(hash2(i, j + 1), hash2(i + 1, j + 1), u), v);
 }
-function fbm2JS(x, z) { return noise2(x, z) * 0.55 + noise2(x * 2.03 + 11.3, z * 2.03 + 5.7) * 0.30 + noise2(x * 4.1 + 3.1, z * 4.1 + 19.2) * 0.15; }
+function fbm2JS(x, z) {
+ return noise2(x, z) * 0.52 + noise2(x * 2.03 + 11.3, z * 2.03 + 5.7) * 0.28 + noise2(x * 4.1 + 3.1, z * 4.1 + 19.2) * 0.13 + noise2(x * 8.2 + 7.4, z * 8.2 + 2.9) * 0.07;
+}
+function ridge2JS(x, z) {
+ const n = 1 - abs(2 * noise2(x, z) - 1);
+ const n2 = 1 - abs(2 * noise2(x * 2.1 + 5.3, z * 2.1 + 1.9) - 1);
+ return n * n * 0.65 + n2 * n2 * 0.35;
+}
+
+// ======================== SHARED ANALYTIC HEIGHTFIELDS (CPU + GPU MATCH) ========================
+// World W (Summer Torii Bay): coastal promenade in south (+z), sacred Torii islet in center-left,
+// lush forested mountain archipelago across the bay (-z), lighthouse headland on east (+x)
+function bayH(x, z) {
+ let h = -18.0;
+ // 1. Foreground sunlit coastal promenade & flower embankment (z > 125)
+ const shoreZ = 132 + sin(x * 0.015) * 18 + cos(x * 0.032) * 7;
+ if (z > shoreZ - 55) {
+  const t = sstep(shoreZ - 55, shoreZ + 12, z);
+  const shelf = mix(-14.0, 3.6, t);
+  const hillBack = sstep(shoreZ + 22, shoreZ + 185, z) * (48 + 38 * fbm2JS(x * 0.008 + 2.1, z * 0.008));
+  const roadDip = 1.0 - 0.85 * exp(-((x * x) / (28 * 28)));
+  h = max(h, shelf + hillBack * roadDip);
+ }
+ // 2. Sacred Pine & Torii Islet (centered near [-48, -22])
+ {
+  const dx = (x + 48) / 42, dz = (z + 22) / 34, r2 = dx * dx + dz * dz;
+  if (r2 < 3.4) {
+   const bump = (fbm2JS(x * 0.045 + 1.3, z * 0.045) - 0.45) * 8.5;
+   const isl = mix(-15.0, 14.5 + bump, exp(-r2 * 1.45));
+   // Flat ceremonial terrace on east side of islet for the Torii Gate!
+   const tx = (x + 22) / 14, tz = (z + 18) / 14;
+   const toriiShelf = mix(-12.0, 1.8, exp(-(tx * tx + tz * tz) * 1.3));
+   h = max(h, max(isl, toriiShelf));
+  }
+ }
+ // 3. Secondary rocky pine sea-stack on far-left ([-145, -95])
+ {
+  const dx = (x + 145) / 56, dz = (z + 95) / 46, r2 = dx * dx + dz * dz;
+  if (r2 < 3.2) {
+   const stack = mix(-16.0, 36.0 + 18 * ridge2JS(x * 0.02, z * 0.02), exp(-r2 * 1.3));
+   h = max(h, stack);
+  }
+ }
+ // 4. Eastern White Lighthouse Headland ([155, -35])
+ {
+  const dx = (x - 162) / 68, dz = (z + 32) / 54, r2 = dx * dx + dz * dz;
+  if (r2 < 3.5) {
+   const cape = mix(-15.0, 26.0 + 14 * fbm2JS(x * 0.022, z * 0.022), exp(-r2 * 1.15));
+   h = max(h, cape);
+  }
+ }
+ // 5. Grand Forested Mountain Ridge across the bay (z < -165) — inspired by KanaWorks' iconic green bay mountain!
+ {
+  const ridgeCurve = -245 + sin(x * 0.0042) * 58 + cos(x * 0.009) * 24;
+  if (z < ridgeCurve + 130) {
+   const rise = sstep(ridgeCurve + 115, ridgeCurve - 110, z);
+   const m1 = ridge2JS(x * 0.0038 + 1.4, z * 0.0038 + 2.7);
+   const m2 = fbm2JS(x * 0.011 + 4.1, z * 0.011 + 8.3);
+   const peak = (82 + 108 * m1 + 36 * m2) * rise;
+   const centerBay = 1.0 + 0.28 * exp(-((x - 12) * (x - 12)) / (210 * 210));
+   h = max(h, -16.0 + peak * centerBay);
+  }
+ }
+ // Subtle undulating seabed shoals near pier
+ const shoal = (fbm2JS(x * 0.032, z * 0.032) - 0.5) * 2.8;
+ return h + shoal * sstep(4.0, -4.0, h);
+}
+
+function cityH(x, z) {
+ if (x > 52 && z > -320 && z < 880) return -12.0;
+ const shore = sstep(62, 34, x);
+ const d = max(0, 38 - x);
+ const hill = 3.2 + d * 0.14 + (d > 240 ? (d - 240) * 0.36 : 0) + fbm2JS(x * 0.008, z * 0.008) * 14 * sstep(40, 260, d);
+ // Eastern rocky citadel headland across harbour
+ const cdx = (x - 290) / 115, cdz = (z - 150) / 105, cr2 = cdx * cdx + cdz * cdz;
+ const cit = cr2 < 2.8 ? mix(-12.0, 48.0 + 12 * ridge2JS(x * 0.02, z * 0.02), exp(-cr2 * 1.4)) : -12.0;
+ return max(mix(-12.0, hill, shore), cit);
+}
+
+function meadowH(x, z) {
+ const creekX = sin(z * 0.0085) * 58 + cos(z * 0.019) * 16;
+ const dCreek = abs(x - creekX);
+ const creekCarve = exp(-(dCreek * dCreek) / (24 * 24)) * 18.0;
+ const rolls = sin(x * 0.0065) * 16 + cos(z * 0.0058) * 19 + fbm2JS(x * 0.0055, z * 0.0055) * 38;
+ const rim = sstep(260, 560, Math.hypot(x, z)) * (85 + 75 * ridge2JS(x * 0.0045 + 3.2, z * 0.0045));
+ return rolls - 12.0 - creekCarve + rim;
+}
+
+function trainH(x, z) {
+ const riverX = sin(z * 0.007) * 14;
+ const ax = abs(x - riverX);
+ const gorge = sstep(16, 165, ax) * 96 + sstep(120, 280, ax) * 68;
+ const crag = ridge2JS(x * 0.009 + 2.3, z * 0.009 + 1.1) * 34 * sstep(18, 90, ax);
+ const riverBed = -38.0 - 4.5 * exp(-(ax * ax) / (20 * 20));
+ return riverBed + gorge + crag + (fbm2JS(x * 0.014, z * 0.014) - 0.5) * 12;
+}
 
 // ======================== WEBGL2 CORE ========================
 const cv = document.getElementById('c');
@@ -187,15 +346,18 @@ class Prog {
 }
 function fsq(prog, vals) { prog.use(vals); gl.bindVertexArray(FSQ); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
+// Render Target with optional readable DEPTH_COMPONENT24 texture for Cinematic DoF!
 class RT {
- constructor(w, h, depth = false) {
-  this.depth = depth;
-  this.fb = null; this.tex = null; this.db = null;
+ constructor(w, h, depthMode = 0) {
+  // depthMode: 0 = none, 1 = renderbuffer, 2 = readable depth texture
+  this.depthMode = depthMode;
+  this.fb = null; this.tex = null; this.db = null; this.depthTex = null;
   this.alloc(w, h);
  }
  alloc(w, h) {
   if (this.tex) gl.deleteTexture(this.tex);
   if (this.db) gl.deleteRenderbuffer(this.db);
+  if (this.depthTex) gl.deleteTexture(this.depthTex);
   if (this.fb) gl.deleteFramebuffer(this.fb);
   this.w = w; this.h = h;
   this.tex = gl.createTexture();
@@ -208,11 +370,20 @@ class RT {
   this.fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);
-  if (this.depth) {
+  if (this.depthMode === 1) {
    this.db = gl.createRenderbuffer();
    gl.bindRenderbuffer(gl.RENDERBUFFER, this.db);
    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.db);
+  } else if (this.depthMode === 2) {
+   this.depthTex = gl.createTexture();
+   gl.bindTexture(gl.TEXTURE_2D, this.depthTex);
+   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
+   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depthTex, 0);
   }
  }
  bind(clear) {
@@ -221,12 +392,12 @@ class RT {
   if (clear) {
    gl.clearColor(...clear);
    gl.depthMask(true);
-   gl.clear(gl.COLOR_BUFFER_BIT | (this.depth ? gl.DEPTH_BUFFER_BIT : 0));
+   gl.clear(gl.COLOR_BUFFER_BIT | (this.depthMode ? gl.DEPTH_BUFFER_BIT : 0));
   }
  }
 }
 
-// ======================== SHARED GLSL ========================
+// ======================== SHARED GLSL NOISE + KOMOREBI + CAUSTICS ========================
 const GLSL_NOISE = `
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float h13(vec3 p3){ p3 = fract(p3 * 0.1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
@@ -234,13 +405,35 @@ float n2(vec2 x){ vec2 i=floor(x), f=x-i; f=f*f*(3.0-2.0*f); return mix(mix(h12(
 float n3(vec3 x){ vec3 i=floor(x), f=x-i; f=f*f*(3.0-2.0*f);
  return mix(mix(mix(h13(i),h13(i+vec3(1.,0.,0.)),f.x),mix(h13(i+vec3(0.,1.,0.)),h13(i+vec3(1.,1.,0.)),f.x),f.y),
             mix(mix(h13(i+vec3(0.,0.,1.)),h13(i+vec3(1.,0.,1.)),f.x),mix(h13(i+vec3(0.,1.,1.)),h13(i+vec3(1.,1.,1.)),f.x),f.y),f.z); }
-float fbm2(vec2 p){ float s=0.0, a=0.5; mat2 R=mat2(0.8,0.6,-0.6,0.8); for(int i=0;i<4;i++){ s+=a*n2(p); p=R*p*2.03+17.1; a*=0.5; } return s; }
+float fbm2(vec2 p){ float s=0.0, a=0.5; mat2 R=mat2(0.8,0.6,-0.6,0.8); for(int i=0;i<5;i++){ s+=a*n2(p); p=R*p*2.03+17.1; a*=0.5; } return s; }
 float fbm3(vec3 p){ float s=0.0, a=0.5; for(int i=0;i<4;i++){ s+=a*n3(p); p=p.yzx*2.03+vec3(3.1,7.7,1.3); a*=0.5; } return s; }
 float sat(float x){ return clamp(x, 0.0, 1.0); }
 float ggx(float nh, float a){ float d = nh*nh*(a*a - 1.0) + 1.0; return a*a / (3.14159*d*d + 1e-5); }
+
+// KanaWorks Secret #1: Off-screen 3,060-leaf Swaying Canopy Dappled Shadow (Komorebi)
+float komorebi(vec3 p, vec3 sun, float t){
+ vec2 proj = p.xz - sun.xz / max(sun.y, 0.18) * p.y;
+ vec2 wind1 = vec2(sin(t * 1.15 + proj.y * 0.08), cos(t * 0.92 + proj.x * 0.07)) * 0.48;
+ vec2 wind2 = vec2(cos(t * 1.75 - proj.x * 0.15), sin(t * 1.45 + proj.y * 0.14)) * 0.22;
+ float bough = n2(proj * 0.14 + wind1 * 0.35);
+ float leaf1 = n2(proj * 0.58 + wind1);
+ float leaf2 = n2(proj * 1.45 + wind2 + 11.7);
+ float dapple = smoothstep(0.32, 0.68, bough * 0.45 + leaf1 * 0.38 + leaf2 * 0.28);
+ return dapple;
+}
+
+// Underwater refractive caustics interference pattern
+float caustics(vec2 p, float t){
+ vec2 p1 = p * 0.55 + vec2(t * 0.28, -t * 0.19);
+ vec2 p2 = mat2(0.76, 0.65, -0.65, 0.76) * p * 0.78 + vec2(-t * 0.22, t * 0.31);
+ float a = abs(sin(p1.x + n2(p1 * 1.4) * 2.6) * cos(p1.y + n2(p1 * 1.4 + 4.2) * 2.6));
+ float b = abs(sin(p2.x + n2(p2 * 1.5 + 9.1) * 2.4) * cos(p2.y + n2(p2 * 1.5 + 2.7) * 2.4));
+ float c = pow(1.0 - min(a, b), 4.5);
+ return clamp(c, 0.0, 1.8);
+}
 `;
 
-// ======================== POST-PROCESSING (BLOOM + ACES FILMIC) ========================
+// ======================== POST-PROCESSING (DUAL-KAWASE BLOOM + CINEMATIC DOF + ACES) ========================
 const pBloomDown = new Prog('bdown', `
 in vec2 uv; uniform sampler2D uC; uniform vec2 uPx; uniform float uTh; out vec4 o;
 void main(){
@@ -248,7 +441,7 @@ void main(){
  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
   float k = (i==0?2.0:1.0)*(j==0?2.0:1.0);
   vec3 c = texture(uC, uv + vec2(i,j)*uPx).rgb;
-  if(uTh > 0.0){ float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uTh*0.65, uTh*1.6, l); }
+  if(uTh > 0.0){ float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uTh*0.62, uTh*1.55, l); }
   s += c * k; w += k;
  }
  o = vec4(s / w, 1.0);
@@ -260,47 +453,107 @@ void main(){
  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
   s += texture(uC, uv + vec2(i,j)*uPx).rgb * ((i==0?2.0:1.0)*(j==0?2.0:1.0));
  }
- o = vec4(texture(uB, uv).rgb + s / 16.0 * 0.88, 1.0);
+ o = vec4(texture(uB, uv).rgb + s / 16.0 * 0.90, 1.0);
 }`);
+
+// Final compositing with true Depth-of-Field Bokeh Gather + Bloom + Makoto Shinkai Color Grading
 const pFinal = new Prog('final', `
-in vec2 uv; uniform sampler2D uC, uB; uniform float uBloom, uBoost, uVig, uSat; out vec4 o;
+in vec2 uv;
+uniform sampler2D uC, uB, uDepth;
+uniform vec2 uPx;
+uniform float uBloom, uBoost, uVig, uSat, uDof, uFocusDist, uPostOn;
+uniform int uWorld;
+out vec4 o;
+
 vec3 aces(vec3 x){ x = max(x, 0.0); return (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14); }
+float linDepth(float z){ float n = 0.15, f = 6000.0; return (2.0 * n * f) / (f + n - (z * 2.0 - 1.0) * (f - n)); }
+
 void main(){
  vec2 q = uv - 0.5; float r2 = dot(q, q);
- float ca = 0.002 + uBoost * 0.010;
  vec3 c;
- c.r = texture(uC, uv + q * ca * r2).r;
- c.g = texture(uC, uv).g;
- c.b = texture(uC, uv - q * ca * r2).b;
- c += texture(uB, uv).rgb * uBloom;
- c *= 1.0 - uVig * smoothstep(0.14, 0.72, r2 * 1.45);
+ if (uPostOn > 0.5 && uDof > 0.02) {
+  float d0 = linDepth(texture(uDepth, uv).r);
+  // Keep Dragon Knight, pier, Torii, skyscrapers & mid-range crisp; gently bokeh extreme near/far
+  float cocNear = smoothstep(uFocusDist * 0.48, 1.0, d0);
+  float cocFar  = smoothstep(uFocusDist * 16.0, uFocusDist * 95.0, d0);
+  float coc = max(cocNear * 0.85, cocFar * 0.55) * uDof;
+  if (coc > 0.04) {
+   vec3 acc = texture(uC, uv).rgb;
+   float wSum = 1.0;
+   const float GA = 2.3999632;
+   float rad = coc * 4.2;
+   for (int i = 1; i <= 10; i++) {
+    float fi = float(i);
+    float r = sqrt(fi / 10.0) * rad;
+    vec2 off = vec2(cos(fi * GA), sin(fi * GA)) * uPx * r;
+    vec3 s = texture(uC, uv + off).rgb;
+    float ds = linDepth(texture(uDepth, uv + off).r);
+    float w = smoothstep(uFocusDist * 1.6, uFocusDist * 3.2, ds) + cocNear;
+    float lum = max(s.r, max(s.g, s.b));
+    w = max(w, 0.18) * (1.0 + smoothstep(1.3, 3.6, lum) * 1.2);
+    acc += s * w;
+    wSum += w;
+   }
+   c = acc / wSum;
+  } else {
+   c = texture(uC, uv).rgb;
+  }
+ } else {
+  c = texture(uC, uv).rgb;
+ }
+
+ if (uPostOn > 0.5) {
+  float ca = 0.0014 + uBoost * 0.0085;
+  if (ca > 0.0022) {
+   c.r = mix(c.r, texture(uC, uv + q * ca * r2).r, 0.65);
+   c.b = mix(c.b, texture(uC, uv - q * ca * r2).b, 0.65);
+  }
+  c += texture(uB, uv).rgb * uBloom;
+  c *= 1.0 - uVig * smoothstep(0.18, 0.80, r2 * 1.45);
+ }
+
+ // Filmic ACES & Makoto Shinkai warm-sunlight / cool-shadow color split
  c = aces(c);
+ if (uPostOn > 0.5 && (uWorld == 0 || uWorld == 3 || uWorld == 4)) {
+  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c += mix(vec3(-0.010, 0.004, 0.022), vec3(0.024, 0.014, -0.008), smoothstep(0.28, 0.85, luma)) * 0.72;
+ }
  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
- c = mix(vec3(l), c, uSat);
+ c = mix(vec3(l), c, uPostOn > 0.5 ? uSat : 0.96);
  o = vec4(c, 1.0);
 }`);
 
-// ======================== WORLD SKY & VOLUMETRIC CLOUD SHADERS ========================
-// World E (Night City Sky + Moon + Reflective Bay), World S (Raymarched Volumetric Sunset Clouds), World C (Sunlit Sky), World I (Misty Mountain Sky)
+// ======================== VOLUMETRIC SKY & CUMULUS CLOUD SHADER ========================
 const pSky = new Prog('sky', GLSL_NOISE + `
 in vec2 uv;
 uniform mat4 uCamM;
 uniform vec3 uEye, uSun, uSunC;
-uniform float uF, uAsp, uT;
+uniform float uF, uAsp, uT, uReflY, uFxClouds, uHaze;
 uniform int uWorld;
 out vec4 o;
 
 vec3 ray(vec2 p){ vec2 q = p * 2.0 - 1.0; return normalize(mat3(uCamM) * vec3(q.x * uAsp / uF, q.y / uF, -1.0)); }
 
-// Procedural volumetric cloud height & density for Sunset Cloud Sea (World S)
+// Raymarched Summer Cumulonimbus Tower density (World W / C / I)
+float summerCloud(vec3 p, float t){
+ vec2 q = p.xz * 0.00145 + vec2(t * 0.0035, -t * 0.0018);
+ float base = fbm2(q) * 0.60 + n2(q * 2.5 + 5.1) * 0.40;
+ float ring = smoothstep(240.0, 760.0, length(p.xz));
+ float cov = smoothstep(0.45, 0.74, base + ring * 0.16);
+ float hNorm = clamp((p.y - 95.0) / 300.0, 0.0, 1.0);
+ float profile = smoothstep(0.0, 0.15, hNorm) * smoothstep(1.0, 0.30, hNorm);
+ float billow = fbm3(p * 0.0072 + vec3(t * 0.018, -t * 0.012, 0.0));
+ return cov * profile * 1.55 - (0.34 + 0.34 * (1.0 - billow));
+}
+
+// Volumetric Sunset Cloud Sea Canyon density (World S)
 float cloudMap(vec2 p){
- float h = -18.0 + 62.0 * (fbm2(p * 0.0026 + vec2(1.7, 3.1)) - 0.42);
- float ridge = 1.0 - abs(2.0 * n2(p * 0.0042 + vec2(5.2, 1.1)) - 1.0);
- h += 48.0 * ridge * ridge;
- // Carve dramatic canyon along flight path x=0
- float canyon = smoothstep(22.0, 145.0, abs(p.x - sin(p.y * 0.006) * 55.0));
- h = mix(h - 32.0, h + 28.0, canyon);
+ float h = -18.0 + 66.0 * (fbm2(p * 0.0025 + vec2(1.7, 3.1)) - 0.42);
+ float ridge = 1.0 - abs(2.0 * n2(p * 0.0044 + vec2(5.2, 1.1)) - 1.0);
+ h += 54.0 * ridge * ridge;
+ float canyon = smoothstep(24.0, 150.0, abs(p.x - sin(p.y * 0.006) * 58.0));
+ h = mix(h - 34.0, h + 30.0, canyon);
  return h;
 }
 float cloudDens(vec3 p, float t){
@@ -309,89 +562,137 @@ float cloudDens(vec3 p, float t){
  if (d < -38.0 || p.y < -65.0) return -25.0;
  float n = fbm3(p * 0.022 + vec3(0.0, -t * 0.12, t * 0.04));
  float n2v = n3(p * 0.068 + vec3(t * 0.08, 0.0, 0.0));
- float dome = d + (n - 0.46) * 44.0 + (n2v - 0.5) * 14.0;
+ float dome = d + (n - 0.46) * 46.0 + (n2v - 0.5) * 16.0;
  return min(dome, (p.y + 52.0) * 0.8);
 }
 
 void main(){
  vec3 d = ray(uv);
+ vec3 eye = uEye;
+ bool isRefl = uReflY > -9000.0;
+ if (isRefl) {
+  d.y = -d.y;
+  eye.y = 2.0 * uReflY - eye.y;
+ }
  float y = d.y;
- if (uWorld == 0) {
-  // ---- WORLD E: NIGHT HARBOUR CITY SKY + GIANT FULL MOON + REFLECTIVE HARBOUR BAY ----
-  vec3 zen = vec3(0.035, 0.048, 0.145), mid = vec3(0.11, 0.095, 0.24), hor = vec3(0.36, 0.22, 0.24);
-  vec3 sky = mix(mid, zen, smoothstep(0.08, 0.65, y));
-  sky = mix(hor, sky, smoothstep(-0.02, 0.22, y));
-  // Milky way & soft night clouds
-  if (y > -0.02) {
+ vec3 sun = normalize(uSun);
+ float mu = max(dot(d, sun), 0.0);
+
+ if (uWorld == 0 || uWorld == 3 || uWorld == 4) {
+  // ---- RICH MAKOTO SHINKAI CERULEAN SUMMER SKY ----
+  float lowSun = smoothstep(0.42, 0.14, sun.y);
+  vec3 zen = (uWorld == 0) ? mix(vec3(0.032, 0.21, 0.74), vec3(0.06, 0.14, 0.46), lowSun)
+           : (uWorld == 3) ? vec3(0.045, 0.26, 0.76) : vec3(0.045, 0.24, 0.64);
+  vec3 mid = (uWorld == 0) ? mix(vec3(0.14, 0.49, 0.92), vec3(0.44, 0.36, 0.64), lowSun)
+           : (uWorld == 3) ? vec3(0.24, 0.56, 0.94) : vec3(0.24, 0.54, 0.82);
+  vec3 hor = (uWorld == 0) ? mix(vec3(0.62, 0.84, 0.98), vec3(1.18, 0.62, 0.38), lowSun)
+           : (uWorld == 3) ? vec3(0.76, 0.86, 0.96) : vec3(0.64, 0.80, 0.88);
+
+  if (uFxClouds < 0.5) {
+   vec3 flatSky = mix(hor * 0.85, zen * 0.85, smoothstep(0.0, 0.6, max(y, 0.0)));
+   o = vec4(flatSky, 1.0);
+   return;
+  }
+
+  vec3 sky = mix(mid, zen, smoothstep(0.06, 0.62, max(y, 0.0)));
+  sky = mix(hor, sky, smoothstep(-0.02, 0.22, max(y, 0.0)));
+  vec3 sunWarm = mix(vec3(1.22, 1.08, 0.84), vec3(1.90, 0.78, 0.34), lowSun);
+  sky += sunWarm * (pow(mu, 8.0) * 0.18 + pow(mu, 48.0) * 0.48) * exp(-abs(y - sun.y) * 2.6);
+
+  // Volumetric 3D Raymarched Shinkai Summer Cumulus Towers with rich blue-indigo shadow bellies!
+  if (y > 0.005) {
+   float t0 = max(140.0, (100.0 - eye.y) / max(y, 0.04));
+   float t1 = min(2200.0, (410.0 - eye.y) / max(y, 0.04));
+   int steps = isRefl ? 14 : 26;
+   if (t1 > t0 && t0 < 2000.0) {
+    float dt = (t1 - t0) / float(steps);
+    float t = t0 + h12(uv * 731.0 + uT * 0.1) * dt;
+    vec3 acc = vec3(0.0); float T = 1.0;
+    vec3 cLit = mix(vec3(1.42, 1.40, 1.35), vec3(1.92, 1.12, 0.68), lowSun);
+    vec3 cShade = mix(vec3(0.24, 0.42, 0.72), vec3(0.26, 0.24, 0.50), lowSun);
+    for (int i = 0; i < 26; i++) {
+     if (i >= steps || T < 0.04) break;
+     vec3 p = eye + d * t;
+     float ds = summerCloud(p, uT);
+     if (ds > 0.0) {
+      float sSun = summerCloud(p + sun * 50.0, uT);
+      float sTop = clamp((p.y - 105.0) / 250.0, 0.0, 1.0);
+      float li = exp(-max(sSun, 0.0) * 3.8);
+      vec3 col = mix(cShade, cLit, sat(li * 0.76 + sTop * 0.36));
+      col += sunWarm * pow(mu, 10.0) * exp(-ds * 2.4) * 0.72;
+      float cfog = 1.0 - exp(-t * 0.00032 * uHaze);
+      col = mix(col, hor * 0.96, cfog * 0.52);
+      float al = 1.0 - exp(-ds * dt * 0.025);
+      acc += T * al * col;
+      T *= 1.0 - al;
+     }
+     t += dt;
+    }
+    sky = acc + T * sky;
+   }
+   vec2 cir = d.xz / (y + 0.16);
+   float cw = smoothstep(0.58, 0.85, fbm2(cir * 0.75 + vec2(uT * 0.003, 0.0))) * smoothstep(0.08, 0.35, y);
+   sky = mix(sky, mix(vec3(1.08, 1.14, 1.24), sunWarm, lowSun * 0.5), cw * 0.24);
+  }
+  float sa = acos(clamp(mu, -1.0, 1.0));
+  vec3 sx = normalize(cross(sun, vec3(0.0, 1.0, 0.0))), sy = cross(sx, sun);
+  float ang = atan(dot(d, sy), dot(d, sx));
+  float rays = pow(0.5 + 0.5 * sin(ang * 10.0 + 0.7), 3.0) * 0.5 + pow(0.5 + 0.5 * sin(ang * 17.0 + 2.1), 4.0) * 0.5;
+  sky += sunWarm * (exp(-sa * sa * 150.0) * 1.65 + rays * exp(-sa * 5.6) * 0.18);
+  sky += vec3(3.2, 2.9, 2.2) * smoothstep(0.024, 0.016, sa);
+  o = vec4(sky, 1.0);
+
+ } else if (uWorld == 1) {
+  // ---- WORLD E: NIGHT HARBOUR CITY SKY + MILKY WAY + GIANT CRATERED MOON ----
+  vec3 zen = vec3(0.024, 0.038, 0.125), mid = vec3(0.085, 0.082, 0.21), hor = vec3(0.32, 0.19, 0.22);
+  vec3 sky = mix(mid, zen, smoothstep(0.08, 0.65, max(y, 0.0)));
+  sky = mix(hor, sky, smoothstep(-0.02, 0.24, max(y, 0.0)));
+  if (y > -0.04) {
    vec2 cp = d.xz / max(y + 0.18, 0.12);
-   float mw = exp(-pow(d.x * 1.4 - d.z * 0.35 + 0.12, 2.0) * 6.0) * smoothstep(0.02, 0.35, y);
-   sky += vec3(0.18, 0.22, 0.38) * mw * (0.4 + 0.7 * fbm2(cp * 0.9));
-   float cl = fbm2(cp * 0.55 + vec2(uT * 0.004, 0.0));
-   sky = mix(sky, vec3(0.18, 0.16, 0.28) + vec3(0.16, 0.12, 0.18) * smoothstep(0.5, 0.8, cl), smoothstep(0.46, 0.78, cl) * smoothstep(0.0, 0.25, y) * 0.62);
-   // Stars
-   vec2 sg = floor(d.xz / max(y + 0.2, 0.1) * 95.0);
-   float st = h12(sg);
-   if (st > 0.985) sky += vec3(0.9, 0.95, 1.2) * (st - 0.985) * 90.0 * smoothstep(0.05, 0.35, y);
-   // Giant luminous full moon
-   vec3 mDir = normalize(vec3(0.46, 0.34, -0.82));
+   if (uFxClouds > 0.5) {
+    float mw = exp(-pow(d.x * 1.4 - d.z * 0.35 + 0.12, 2.0) * 6.0) * smoothstep(0.02, 0.35, y);
+    sky += vec3(0.18, 0.24, 0.42) * mw * (0.4 + 0.7 * fbm2(cp * 0.9));
+    float cl = fbm2(cp * 0.55 + vec2(uT * 0.004, 0.0));
+    sky = mix(sky, vec3(0.16, 0.15, 0.28) + vec3(0.16, 0.12, 0.20) * smoothstep(0.5, 0.8, cl), smoothstep(0.45, 0.78, cl) * smoothstep(0.0, 0.25, y) * 0.65);
+   }
+   vec2 sg = floor(d.xz / max(y + 0.2, 0.1) * 105.0);
+   float stv = h12(sg);
+   if (stv > 0.985) sky += vec3(0.95, 0.98, 1.25) * (stv - 0.985) * 95.0 * smoothstep(0.04, 0.32, y);
+   vec3 mDir = sun;
    float ma = acos(clamp(dot(d, mDir), -1.0, 1.0));
-   float halo = exp(-ma * 6.5) * 0.42 + exp(-ma * ma * 32.0) * 0.55;
-   sky += vec3(0.75, 0.82, 1.05) * halo;
-   if (ma < 0.105) {
+   sky += vec3(0.76, 0.85, 1.12) * (exp(-ma * 6.5) * 0.42 + exp(-ma * ma * 32.0) * 0.56);
+   if (ma < 0.102) {
     vec3 mx = normalize(cross(mDir, vec3(0.0, 1.0, 0.0))), my = cross(mx, mDir);
-    vec2 muv = vec2(dot(d - mDir, mx), dot(d - mDir, my)) / 0.105;
+    vec2 muv = vec2(dot(d - mDir, mx), dot(d - mDir, my)) / 0.102;
     float crater = fbm2(muv * 3.8 + 2.1);
     float limb = smoothstep(1.0, 0.86, length(muv));
-    vec3 mcol = mix(vec3(0.85, 0.86, 0.82), vec3(1.55, 1.52, 1.44), smoothstep(0.32, 0.68, crater));
+    vec3 mcol = mix(vec3(0.86, 0.88, 0.84), vec3(1.55, 1.52, 1.44), smoothstep(0.32, 0.68, crater));
     sky = mix(sky, mcol, limb);
    }
   }
-  // Harbour water plane y = 0 with shimmering moon & city glow reflections
-  if (y < -0.002) {
-   float t = (0.0 - uEye.y) / y;
-   if (t > 0.0 && t < 8000.0) {
-    vec2 wp = uEye.xz + d.xz * t;
-    float w1 = n2(wp * 0.14 + vec2(uT * 0.6, uT * 0.35));
-    float w2 = n2(wp * 0.42 - vec2(uT * 0.4, -uT * 0.7));
-    vec3 wn = normalize(vec3((w1 - 0.5) * 0.14 + (w2 - 0.5) * 0.08, 1.0, (w2 - 0.5) * 0.14));
-    vec3 R = reflect(d, wn);
-    vec3 mDir = normalize(vec3(0.46, 0.34, -0.82));
-    float mg = max(dot(R, mDir), 0.0);
-    vec3 water = vec3(0.025, 0.052, 0.105) + vec3(0.08, 0.11, 0.18) * pow(1.0 - sat(-y), 4.0);
-    water += vec3(1.25, 1.28, 1.45) * (pow(mg, 16.0) * 0.25 + pow(mg, 160.0) * 2.2 * (0.4 + 0.8 * w2));
-    // Warm golden city reflection near the western shoreline (x < 95)
-    float shore = smoothstep(260.0, -20.0, wp.x) * smoothstep(1150.0, -900.0, abs(wp.y - 120.0));
-    float shimmer = 0.5 + 0.5 * sin(wp.y * 0.22 + w1 * 6.0);
-    water += vec3(0.95, 0.52, 0.18) * shore * (0.16 + 0.26 * shimmer) * (0.35 + 0.65 * w2);
-    float fog = 1.0 - exp(-t * 0.00048);
-    sky = mix(water, hor * 0.72, fog);
-   }
-  }
   o = vec4(sky, 1.0);
- } else if (uWorld == 1) {
+
+ } else {
   // ---- WORLD S: VOLUMETRIC GOLDEN SUNSET CLOUD SEA ----
-  vec3 sun = uSun;
-  float mu = max(dot(d, sun), 0.0);
-  vec3 zen = vec3(0.04, 0.06, 0.25), mid = vec3(0.22, 0.14, 0.42), hor = vec3(1.05, 0.48, 0.26), glow = vec3(1.55, 0.74, 0.28);
+  vec3 zen = vec3(0.04, 0.06, 0.26), mid = vec3(0.24, 0.14, 0.44), hor = vec3(1.08, 0.48, 0.26), glow = vec3(1.65, 0.76, 0.28);
   vec3 bg = mix(mid, zen, smoothstep(0.10, 0.72, y));
   bg = mix(hor, bg, smoothstep(-0.04, 0.24, y));
-  bg = mix(bg, glow, exp(-abs(y - 0.02) * 8.0) * pow(mu, 3.0) * 0.85);
-  bg += glow * (pow(mu, 28.0) * 0.65 + pow(mu, 6.0) * 0.16);
-  // Distant shimmering ocean below cloud sea
+  bg = mix(bg, glow, exp(-abs(y - 0.02) * 8.0) * pow(mu, 3.0) * 0.88);
+  bg += glow * (pow(mu, 28.0) * 0.68 + pow(mu, 6.0) * 0.18);
   if (y < -0.02) {
-   float ts = (-220.0 - uEye.y) / y;
-   vec2 sp = uEye.xz + d.xz * ts;
-   float w = n2(sp * 0.006);
-   vec3 sea = mix(vec3(0.03, 0.07, 0.16), vec3(0.08, 0.15, 0.24), w) + glow * pow(mu, 18.0) * 0.6;
-   bg = mix(sea, hor * 0.75, 1.0 - exp(-ts * 0.0005));
+   float ts = (-220.0 - eye.y) / y;
+   vec2 sp = eye.xz + d.xz * ts;
+   float wv = fbm2(sp * 0.008 + uT * 0.04);
+   vec3 sea = mix(vec3(0.03, 0.07, 0.18), vec3(0.09, 0.17, 0.28), wv) + glow * pow(mu, 18.0) * 0.72;
+   bg = mix(sea, hor * 0.78, 1.0 - exp(-ts * 0.0005));
   }
-  // Raymarch volumetric golden-violet clouds!
+  if (uFxClouds < 0.5) { o = vec4(bg, 1.0); return; }
   vec3 acc = vec3(0.0); float T = 1.0;
   float t = 6.0 + h12(uv * 819.0 + uT) * 4.0;
-  vec3 shadeC = vec3(0.12, 0.10, 0.30), ambC = vec3(0.45, 0.34, 0.56), litC = vec3(2.45, 1.38, 0.68);
+  vec3 shadeC = vec3(0.12, 0.10, 0.32), ambC = vec3(0.48, 0.35, 0.58), litC = vec3(2.55, 1.42, 0.68);
   for (int i = 0; i < 64; i++) {
-   if (T < 0.03 || t > 1100.0) break;
-   vec3 p = uEye + d * t;
+   if (T < 0.03 || t > 1150.0) break;
+   vec3 p = eye + d * t;
    float ds = cloudDens(p, uT);
    if (ds > 0.0) {
     float a = sat(ds / 18.0);
@@ -401,8 +702,8 @@ void main(){
     float li = exp(-od * 1.35);
     float crown = sat((p.y + 35.0) / 85.0);
     vec3 col = mix(shadeC, ambC, crown * 0.85) + litC * li * (0.45 + 0.55 * pow(mu, 4.0));
-    col += glow * exp(-od * 0.6) * pow(mu, 7.0) * 0.85; // silver/gold backlit rim!
-    col = mix(col, mix(hor, glow, pow(mu, 4.0) * 0.5), 1.0 - exp(-t * 0.00095));
+    col += glow * exp(-od * 0.55) * pow(mu, 7.0) * 0.92;
+    col = mix(col, mix(hor, glow, pow(mu, 4.0) * 0.5), 1.0 - exp(-t * 0.00095 * uHaze));
     float al = 1.0 - exp(-a * (0.28 + 0.002 * t) * 5.2);
     acc += T * al * col;
     T *= 1.0 - al;
@@ -412,116 +713,383 @@ void main(){
    }
   }
   vec3 c = acc + T * bg;
-  // Blazing sun disc & radial god-rays when unobstructed
   float sa = acos(clamp(mu, -1.0, 1.0));
   vec3 sx = normalize(cross(sun, vec3(0.0, 1.0, 0.0))), sy = cross(sx, sun);
   float ang = atan(dot(d, sy), dot(d, sx));
   float rays = pow(0.5 + 0.5 * sin(ang * 9.0 + 1.2), 3.0) * 0.6 + pow(0.5 + 0.5 * sin(ang * 15.0 + 3.0), 4.0) * 0.4;
-  c += glow * (exp(-sa * sa * 120.0) * 2.2 + rays * exp(-sa * 4.5) * 0.42 * (0.3 + 0.7 * T));
-  if (T > 0.25) c += vec3(3.2, 2.4, 1.5) * smoothstep(0.032, 0.022, sa) * T;
+  c += glow * (exp(-sa * sa * 120.0) * 2.2 + rays * exp(-sa * 4.5) * 0.45 * (0.3 + 0.7 * T));
+  if (T > 0.25) c += vec3(3.3, 2.4, 1.5) * smoothstep(0.032, 0.022, sa) * T;
   o = vec4(c, 1.0);
- } else {
-  // ---- WORLD C (PINK MEADOW) & WORLD I (STEAM TRAIN VALLEY): SUNLIT GHIBLI SKY ----
-  vec3 sun = uSun;
-  float mu = max(dot(d, sun), 0.0);
-  vec3 zen = (uWorld == 2) ? vec3(0.11, 0.36, 0.78) : vec3(0.10, 0.32, 0.68);
-  vec3 hor = (uWorld == 2) ? vec3(0.82, 0.86, 0.92) : vec3(0.68, 0.82, 0.88);
-  vec3 sky = mix(hor, zen, smoothstep(-0.02, 0.55, y));
-  // Soft painterly cumulus clouds high in the sky
-  if (y > 0.02) {
-   vec2 cp = d.xz / (y + 0.14);
-   float cl = fbm2(cp * 0.48 + vec2(uT * 0.008, 0.0));
-   float mask = smoothstep(0.46, 0.72, cl) * smoothstep(0.02, 0.16, y);
-   vec3 cc = mix(vec3(0.75, 0.80, 0.90), vec3(1.25, 1.22, 1.18), smoothstep(0.45, 0.75, cl + mu * 0.18));
-   sky = mix(sky, cc, mask * 0.85);
-  }
-  sky += uSunC * (pow(mu, 10.0) * 0.14 + pow(mu, 140.0) * 1.4);
-  o = vec4(sky, 1.0);
  }
 }`);
 
-// ======================== WORLD GEOMETRY SHADER (BUILDINGS, TERRAIN, FLOWERS, TREES, TRAIN, BRIDGE) ========================
-const pWorld = new Prog('world', GLSL_NOISE + `
-uniform vec3 uEye, uSun, uSunC, uSky, uHor, uGnd, uFogC;
-uniform float uFogD, uT;
+// ======================== OPTICAL DEPTH-GRADED WATER + PLANAR REFLECTION SHADER ========================
+const pWater = new Prog('water', GLSL_NOISE + `
+uniform sampler2D uRefl;
+uniform vec3 uEye, uSun, uSunC, uSky, uHor, uFogC, uFerryPos;
+uniform vec2 uRes;
+uniform float uT, uFogD, uFxWater, uClarity, uHaze, uWaterY;
 uniform int uWorld;
-in vec3 vP, vN, vL;
-in vec4 vC; // rgb = color, a = matType (0 terrain, 1 skyscraper, 2 castle/balloon, 3 flower/grass, 4 cedar tree, 5 train/bridge)
+in vec3 vP;
+in float vDepth;
 out vec4 o;
+
+vec3 waveNormal(vec2 p, float t, float dist, float amp){
+ float df = exp(-dist * 0.0014);
+ vec2 g = vec2(0.0);
+ vec2 d1 = vec2(0.86, 0.51), d2 = vec2(-0.62, 0.78), d3 = vec2(0.28, -0.96);
+ g += d1 * cos(dot(p, d1) * 0.26 + t * 1.65) * 0.060;
+ g += d2 * cos(dot(p, d2) * 0.44 - t * 2.05) * 0.045;
+ g += d3 * cos(dot(p, d3) * 0.76 + t * 2.60) * 0.030 * df;
+ float e = 0.26;
+ float n0 = fbm2(p * 0.17 + vec2(t * 0.34, t * 0.22));
+ float nx = fbm2((p + vec2(e, 0.0)) * 0.17 + vec2(t * 0.34, t * 0.22));
+ float nz = fbm2((p + vec2(0.0, e)) * 0.17 + vec2(t * 0.34, t * 0.22));
+ g += vec2(nx - n0, nz - n0) / e * 0.26 * (0.35 + 0.65 * df);
+ float m0 = n2(p * 1.45 - vec2(t * 0.95, -t * 0.72));
+ float mx = n2((p + vec2(0.11, 0.0)) * 1.45 - vec2(t * 0.95, -t * 0.72));
+ float mz = n2((p + vec2(0.0, 0.11)) * 1.45 - vec2(t * 0.95, -t * 0.72));
+ g += vec2(mx - m0, mz - m0) * 0.38 * df;
+ g *= amp;
+ return normalize(vec3(-g.x, 1.0, -g.y));
+}
+
 void main(){
- vec3 N = normalize(vN);
- if (!gl_FrontFacing) N = -N;
  vec3 V = normalize(uEye - vP);
  float dist = length(uEye - vP);
+ vec3 sun = normalize(uSun);
+
+ if (uFxWater < 0.5) {
+  vec3 flatBlue = (uWorld == 1) ? vec3(0.04, 0.09, 0.18) : vec3(0.07, 0.44, 0.64);
+  float fog0 = 1.0 - exp(-dist * uFogD * 0.45);
+  o = vec4(mix(flatBlue, uFogC * 0.85, fog0), 1.0);
+  return;
+ }
+
+ float depth = max(0.05, vDepth);
+ float amp = (uWorld == 4) ? 1.35 : (uWorld == 1 ? 0.85 : 1.05);
+ vec3 N = waveNormal(vP.xz, uT, dist, amp);
+ float nv = max(dot(N, V), 0.02);
+
+ vec2 scrUV = gl_FragCoord.xy / uRes;
+ float distort = (0.045 + 0.025 * (1.0 - nv)) / (1.0 + dist * 0.0024);
+ vec2 ruv = clamp(scrUV + vec2(N.x, N.z * 0.62) * distort, vec2(0.002), vec2(0.998));
+ vec3 reflCol = texture(uRefl, ruv).rgb;
+
+ float fresnel = clamp(0.028 + 0.972 * pow(1.0 - nv, 4.4), 0.03, 0.94);
+
+ vec3 waterCol;
+ if (uWorld == 1) {
+  vec3 deep = vec3(0.012, 0.030, 0.072);
+  waterCol = mix(deep, reflCol * 1.15, clamp(fresnel * 1.35 + 0.16, 0.0, 0.92));
+  float shore = smoothstep(260.0, 20.0, vP.x) * smoothstep(820.0, -340.0, abs(vP.z - 160.0));
+  float shim = 0.45 + 0.55 * sin(vP.z * 0.24 + N.x * 16.0);
+  waterCol += vec3(1.15, 0.56, 0.20) * shore * shim * 0.24;
+  vec3 H = normalize(sun + V);
+  float spec = pow(sat(dot(N, H)), 220.0) * 3.8 + pow(sat(dot(N, H)), 26.0) * 0.22;
+  waterCol += uSunC * spec;
+ } else {
+  vec2 refractP = vP.xz + N.xz * min(depth * 0.45, 3.2);
+  float sandN = fbm2(refractP * 0.18);
+  float rockMask = smoothstep(0.60, 0.78, fbm2(refractP * 0.11 + 6.3));
+  vec3 seabed = mix(vec3(0.64, 0.60, 0.44), vec3(0.38, 0.44, 0.38), sandN);
+  seabed = mix(seabed, vec3(0.12, 0.17, 0.16), rockMask * 0.85);
+  float caust = caustics(refractP, uT) * exp(-depth * 0.13) * sat(sun.y * 2.2);
+  seabed *= (0.42 + 0.55 * sat(sun.y * 1.6)) * uSunC * 0.40;
+  seabed += vec3(0.75, 1.25, 1.15) * caust * 0.56;
+
+  float clarity = max(0.25, uClarity);
+  vec3 absorb = exp(-depth * vec3(0.42, 0.13, 0.065) / clarity);
+  vec3 shallowTint = vec3(0.04, 0.54, 0.58);
+  vec3 deepTint    = (uWorld == 4) ? vec3(0.014, 0.14, 0.20) : vec3(0.010, 0.10, 0.28);
+  float sss = pow(sat(dot(V, -sun + N * 0.55)), 4.0) * (0.28 + 0.72 * exp(-depth * 0.08));
+  vec3 bodyCol = mix(deepTint, shallowTint, exp(-depth * 0.10 / clarity));
+  bodyCol += vec3(0.04, 0.44, 0.50) * sss * 0.62;
+  vec3 refracted = mix(bodyCol, seabed, absorb);
+
+  waterCol = mix(refracted, reflCol * 0.94, clamp(fresnel * 0.86 + 0.04, 0.0, 0.90));
+
+  vec3 H = normalize(sun + V);
+  float nh = sat(dot(N, H));
+  waterCol += uSunC * (pow(nh, 420.0) * 4.5 + pow(nh, 36.0) * 0.20);
+
+  float foamNoise = fbm2(vP.xz * 0.42 + vec2(uT * 0.35, -uT * 0.24));
+  float shoreBand = smoothstep(2.4, 0.08, depth);
+  float waveLap = sin(depth * 4.5 - uT * 2.8 + foamNoise * 4.0) * 0.5 + 0.5;
+  float foam = sat(shoreBand * (0.55 + 0.55 * foamNoise) * (0.45 + 0.55 * waveLap));
+  foam = max(foam, smoothstep(0.62, 0.04, depth) * 0.85);
+
+  if (uWorld == 0) {
+   vec2 rel = vP.xz - uFerryPos.xz;
+   float back = -rel.x;
+   if (back > -8.0 && back < 130.0) {
+    float spread = 4.2 + max(0.0, back) * 0.22;
+    float edgeDist = abs(abs(rel.y) - spread);
+    float vEdge = smoothstep(4.2, 0.4, edgeDist) * smoothstep(130.0, 6.0, back) * smoothstep(-6.0, 4.0, back);
+    float centerChurn = smoothstep(4.5, 0.5, abs(rel.y)) * smoothstep(72.0, 2.0, back) * smoothstep(-4.0, 3.0, back);
+    float wTex = 0.55 + 0.45 * n2(vP.xz * 0.65 - vec2(uT * 2.4, 0.0));
+    foam = max(foam, (vEdge * 0.85 + centerChurn * 0.74) * wTex);
+   }
+  }
+  if (uWorld == 4) {
+   float rapid = smoothstep(0.58, 0.82, fbm2(vP.xz * 0.32 + vec2(0.0, uT * 1.8)));
+   foam = max(foam, rapid * 0.42);
+  }
+  vec3 foamCol = mix(vec3(0.76, 0.88, 0.94), vec3(1.15, 1.14, 1.10), sat(sun.y * 1.8));
+  waterCol = mix(waterCol, foamCol, clamp(foam, 0.0, 0.92));
+ }
+
+ float fog = 1.0 - exp(-dist * uFogD * uHaze * 0.72);
+ waterCol = mix(waterCol, uFogC, clamp(fog, 0.0, 0.94));
+ o = vec4(waterCol, 1.0);
+}`, `#version 300 es
+layout(location=0) in vec3 aP;
+layout(location=1) in float aDepth;
+uniform mat4 uVP;
+out vec3 vP;
+out float vDepth;
+void main(){
+ vP = aP;
+ vDepth = aDepth;
+ gl_Position = uVP * vec4(aP, 1.0);
+}`);
+
+// ======================== 9,000 GPU-INSTANCED SEA-SURFACE BOKEH GLINTS (FULL CIRCULAR TAMABOKE!) ========================
+const pBokeh = new Prog('bokeh', `
+in vec2 vU;
+in vec3 vCol;
+in float vAlpha;
+in float vSoft;
+out vec4 o;
+void main(){
+ float r = length(vU);
+ if (r > 1.0) discard;
+ // Crisp sparkling diamond core for small glints, delicate soft circular tamaboke disc for bokeh orbs!
+ float diamond = exp(-r * r * 14.0) * 1.35 + exp(-(abs(vU.x) * 8.0 + abs(vU.y) * 2.2)) * 0.25 + exp(-(abs(vU.y) * 8.0 + abs(vU.x) * 2.2)) * 0.25;
+ float disc = smoothstep(1.0, 0.74, r) * 0.42 + smoothstep(0.58, 0.86, r) * smoothstep(1.0, 0.82, r) * 0.32 + exp(-r * r * 5.0) * 0.48;
+ float m = mix(diamond, disc, vSoft) * vAlpha;
+ if (m < 0.005) discard;
+ o = vec4(vCol * m, 0.0);
+}`, `#version 300 es
+layout(location=0) in vec4 aInst;
+uniform mat4 uVP;
+uniform vec3 uEye, uCamRt, uCamUp, uSun, uSunC;
+uniform float uT, uBokehStr, uDof, uWaterY;
+uniform int uWorld;
+out vec2 vU;
+out vec3 vCol;
+out float vAlpha;
+out float vSoft;
+
+void main(){
+ const vec2 CORNERS[6] = vec2[6](vec2(-1.,-1.), vec2(1.,-1.), vec2(1.,1.), vec2(-1.,-1.), vec2(1.,1.), vec2(-1.,1.));
+ vec2 q = CORNERS[gl_VertexID];
+ vU = q;
+
+ vec3 pos = aInst.xyz;
+ float seed = aInst.w;
+ float r1 = fract(seed * 17.31), r2 = fract(seed * 43.17);
+
+ if (uWorld == 3) {
+  pos.x += sin(uT * 0.65 + seed * 62.8) * 6.5;
+  pos.y += mod(seed * 38.0 - uT * (1.2 + r1 * 1.4), 34.0);
+  pos.z += cos(uT * 0.55 + seed * 41.3) * 6.5;
+ } else if (uWorld == 4) {
+  pos.y += sin(uT * 0.7 + seed * 31.4) * 2.5;
+  pos.z += sin(uT * 0.35 + seed * 19.1) * 5.0;
+ } else {
+  pos.y = uWaterY + 0.16 + sin(pos.x * 0.22 + pos.z * 0.18 + uT * 1.9 + seed * 6.28) * 0.10;
+ }
+
+ vec3 toEye = uEye - pos;
+ float dist = length(toEye);
+ vec3 V = toEye / max(dist, 0.001);
+ vec3 sun = normalize(uSun);
+
+ float twinkle = 0.0;
+ vec3 col = uSunC;
+ float sz = 0.22;
+ float isBigBokeh = step(0.82, r2); // 18% dreamy translucent tamaboke orbs, 82% crisp sparkling glints!
+ vSoft = isBigBokeh;
+
+ if (uWorld == 0) {
+  vec3 wN = normalize(vec3(
+   sin(pos.x * 0.38 + uT * 2.5 + seed * 40.0) * 0.36,
+   1.0,
+   cos(pos.z * 0.33 - uT * 2.1 + seed * 27.0) * 0.36
+  ));
+  vec3 H = normalize(sun + V);
+  float glint = pow(max(dot(wN, H), 0.0), 18.0);
+  float pulse = pow(0.5 + 0.5 * sin(uT * (3.4 + r1 * 4.8) + seed * 91.0), 4.2);
+  float sunPath = smoothstep(-0.05, 0.88, dot(-V, vec3(sun.x, -0.05, sun.z)));
+  twinkle = (glint * 1.55 + 0.16 * sunPath) * pulse * smoothstep(680.0, 18.0, dist);
+  float baseSz = mix(0.16 + dist * 0.0020, 0.34 + dist * 0.0048 * (0.45 + uDof * 1.1), isBigBokeh);
+  sz = baseSz * (0.62 + 0.55 * uBokehStr);
+  twinkle *= mix(1.05, 0.42, isBigBokeh);
+  col = mix(vec3(1.15, 1.65, 1.75), vec3(2.55, 2.25, 1.50), r1 * 0.72 + 0.28);
+ } else if (uWorld == 1) {
+  float pulse = pow(0.5 + 0.5 * sin(uT * (2.6 + r1 * 3.8) + seed * 73.0), 4.0);
+  twinkle = pulse * (0.30 + 0.70 * smoothstep(320.0, 10.0, abs(pos.x - 95.0))) * smoothstep(760.0, 28.0, dist);
+  sz = mix(0.22 + dist * 0.0024, 0.44 + dist * 0.0046 * (0.4 + uDof), isBigBokeh) * (0.62 + 0.55 * uBokehStr);
+  twinkle *= mix(0.95, 0.40, isBigBokeh);
+  col = r1 < 0.62 ? vec3(2.35, 1.38, 0.52) : vec3(1.15, 1.62, 2.35);
+ } else if (uWorld == 3) {
+  // Delicate floating sunlit sakura petals (small & airy!)
+  twinkle = pow(0.5 + 0.5 * sin(uT * 2.5 + seed * 50.0), 2.5) * smoothstep(260.0, 16.0, dist) * 0.55;
+  sz = (0.14 + r1 * 0.16) * (0.65 + 0.5 * uBokehStr);
+  vSoft = 0.65;
+  col = r1 < 0.72 ? vec3(2.0, 1.05, 1.38) : vec3(2.1, 1.85, 1.05);
+ } else {
+  // Subtle golden canyon sunbeam dust motes (small & delicate!)
+  twinkle = pow(0.5 + 0.5 * sin(uT * 1.8 + seed * 44.0), 4.5) * smoothstep(240.0, 20.0, dist) * 0.42;
+  sz = (0.14 + r1 * 0.18) * (0.6 + 0.5 * uBokehStr);
+  vSoft = 0.7;
+  col = vec3(1.75, 1.65, 1.25);
+ }
+
+ vAlpha = twinkle * uBokehStr;
+ vCol = col;
+ if (vAlpha < 0.018) {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  return;
+ }
+ // Shift billboard slightly toward camera along V so water plane NEVER slices the bottom half of the circle!
+ vec3 wp = pos + V * (sz * 1.35) + (uCamRt * q.x + uCamUp * q.y) * sz;
+ gl_Position = uVP * vec4(wp, 1.0);
+}`);
+
+// ======================== UPGRADED WORLD ARCHITECTURE & TERRAIN SHADER ========================
+const pWorld = new Prog('world', GLSL_NOISE + `
+uniform vec3 uEye, uSun, uSunC, uSky, uHor, uGnd, uFogC;
+uniform float uFogD, uT, uClipY, uIsRefl, uFxKomorebi, uFxWater, uHaze;
+uniform int uWorld;
+in vec3 vP, vN, vL;
+in vec4 vC;
+out vec4 o;
+
+void main(){
+ if (uClipY > -900.0 && vP.y < uClipY) discard;
+ vec3 N = normalize(vN);
+ if ((uIsRefl < 0.5 && !gl_FrontFacing) || (uIsRefl > 0.5 && gl_FrontFacing)) N = -N;
+ vec3 V = normalize(uEye - vP);
+ float dist = length(uEye - vP);
+ vec3 sun = normalize(uSun);
  vec3 alb = pow(clamp(vC.rgb, 0.0, 1.0), vec3(2.2));
  int m = int(vC.a + 0.5);
  vec3 emi = vec3(0.0);
+ float specPow = 24.0, specStr = 0.08, wet = 0.0;
 
  if (m == 0) {
-  // Terrain: meadow wildflowers or misty valley pine slope
-  float g = fbm2(vP.xz * 0.045);
-  if (uWorld == 2) {
-   // Pink cosmos wildflower meadow hillside!
-   float pink = smoothstep(0.32, 0.72, fbm2(vP.xz * 0.025 + 4.1));
-   float fine = n2(vP.xz * 0.65);
-   vec3 grass = mix(vec3(0.14, 0.28, 0.09), vec3(0.26, 0.40, 0.14), g);
-   vec3 blossom = mix(vec3(0.76, 0.34, 0.48), vec3(0.96, 0.66, 0.78), fine);
-   alb = mix(grass, blossom, pink * (0.45 + 0.5 * fine));
+  float g1 = fbm2(vP.xz * 0.038);
+  float g2 = n2(vP.xz * 0.24);
+  float slope = sat(N.y);
+  if (uWorld == 0) {
+   vec3 sand = mix(vec3(0.54, 0.48, 0.34), vec3(0.40, 0.37, 0.28), g2);
+   vec3 rock = mix(vec3(0.11, 0.12, 0.12), vec3(0.24, 0.22, 0.19), fbm2(vP.xy * 0.18 + vP.z * 0.09));
+   float canopy = fbm2(vP.xz * 0.15 + vec2(3.1, 7.4));
+   float crown = n2(vP.xz * 0.48);
+   vec3 pineDeep = vec3(0.022, 0.092, 0.042);
+   vec3 pineMid  = vec3(0.058, 0.205, 0.068);
+   vec3 pineSun  = vec3(0.165, 0.345, 0.092);
+   vec3 forest = mix(pineDeep, pineMid, smoothstep(0.25, 0.65, canopy));
+   forest = mix(forest, pineSun, smoothstep(0.48, 0.86, canopy * 0.6 + crown * 0.5));
+   alb = mix(rock, forest, smoothstep(0.46, 0.78, slope));
+   alb = mix(sand, alb, smoothstep(0.6, 4.0, vP.y));
+   wet = smoothstep(1.8, 0.0, vP.y) * uFxWater;
+   alb *= mix(1.0, 0.50, wet);
+   specStr = mix(0.04, 0.45, wet); specPow = mix(16.0, 88.0, wet);
   } else if (uWorld == 3) {
-   // Lush emerald cedar mountains
-   alb = mix(vec3(0.04, 0.12, 0.07), vec3(0.10, 0.24, 0.11), g);
+   float pink = smoothstep(0.24, 0.68, fbm2(vP.xz * 0.024 + 4.1));
+   float fine = n2(vP.xz * 0.68);
+   vec3 grass = mix(vec3(0.09, 0.24, 0.07), vec3(0.22, 0.40, 0.11), g1);
+   vec3 blossom = mix(vec3(0.78, 0.28, 0.46), vec3(0.98, 0.66, 0.78), fine);
+   vec3 rock = vec3(0.16, 0.20, 0.26);
+   alb = mix(grass, blossom, pink * (0.50 + 0.48 * fine) * smoothstep(32.0, 6.0, vP.y));
+   alb = mix(rock, alb, smoothstep(0.55, 0.82, slope));
+  } else if (uWorld == 4) {
+   float strata = 0.5 + 0.5 * sin(vP.y * 0.65 + g1 * 5.0);
+   vec3 granite = mix(vec3(0.09, 0.11, 0.13), vec3(0.20, 0.19, 0.17), strata * 0.6 + g2 * 0.4);
+   vec3 moss = mix(vec3(0.030, 0.115, 0.058), vec3(0.10, 0.24, 0.095), g1);
+   alb = mix(granite, moss, smoothstep(0.50, 0.80, slope));
   } else {
-   // Night city shoreline ground & lit grand avenues
    float road = smoothstep(0.84, 0.94, abs(sin(vP.x * 0.09)) * abs(sin(vP.z * 0.09)));
-   alb = mix(vec3(0.04, 0.045, 0.06), vec3(0.10, 0.09, 0.08), g);
-   emi += vec3(1.2, 0.68, 0.26) * smoothstep(26.0, 4.0, abs(vP.x - 18.0)) * (0.45 + 0.55 * sin(vP.z * 0.32)) * 0.55;
-   emi += vec3(0.45, 0.32, 0.16) * road * 0.35;
+   alb = mix(vec3(0.035, 0.04, 0.055), vec3(0.09, 0.085, 0.08), g1);
+   emi += vec3(1.3, 0.72, 0.28) * smoothstep(28.0, 4.0, abs(vP.x - 18.0)) * (0.45 + 0.55 * sin(vP.z * 0.32)) * 0.62;
+   emi += vec3(0.52, 0.36, 0.18) * road * 0.38;
   }
  } else if (m == 1) {
-  // Night Harbour City Skyscrapers & European facades with glowing window grids!
   float side = 1.0 - step(0.85, abs(N.y));
   if (side > 0.5) {
    vec2 wuv = vec2(abs(N.x) > 0.5 ? vP.z : vP.x, vP.y);
-   vec2 cell = floor(wuv * vec2(0.38, 0.26));
-   vec2 f = fract(wuv * vec2(0.38, 0.26));
+   vec2 cell = floor(wuv * vec2(0.42, 0.30));
+   vec2 f = fract(wuv * vec2(0.42, 0.30));
    float pane = step(0.18, f.x) * step(f.x, 0.82) * step(0.22, f.y) * step(f.y, 0.78);
    float rnd = h12(cell + floor(vL.xz * 0.13));
-   float lit = step(0.36, rnd) * pane;
-   vec3 wCol = mix(vec3(1.9, 1.15, 0.45), vec3(0.75, 1.15, 1.85), step(0.82, rnd));
-   // Warm neon storefronts near street level
-   float street = smoothstep(14.0, 2.0, vL.y);
-   wCol = mix(wCol, vec3(2.4, 1.35, 0.55), street * 0.75);
-   emi += wCol * lit * (0.65 + 0.95 * fract(rnd * 17.3));
+   float lit = step(0.42, rnd) * pane;
+   vec3 wCol = mix(vec3(1.95, 1.15, 0.45), vec3(0.68, 1.18, 1.95), step(0.78, rnd));
+   float street = smoothstep(16.0, 2.0, vL.y);
+   wCol = mix(wCol, vec3(2.4, 1.35, 0.55), street * 0.72);
+   emi += wCol * lit * (0.55 + 0.85 * fract(rnd * 17.3));
+   specStr = 0.28; specPow = 48.0;
   } else {
-   // Rooftop glowing trim / red beacon
-   alb *= 0.6;
+   alb *= 0.55;
   }
  } else if (m == 2) {
-  // Hilltop citadel castle & colorful hot air balloons (soft warm self-lit glow!)
-  emi += alb * (0.55 + 0.35 * n2(vP.xz * 0.25));
+  // Weathered Pier Planks + Continuous World-Space Cross-Plank Wetness!
+  float grain = fbm2(vec2(vP.x * 2.4, vP.z * 0.48));
+  float fine = n2(vec2(vP.x * 18.0, vP.z * 2.8));
+  alb *= (0.74 + 0.38 * grain + 0.14 * (fine - 0.5));
+  float splash = smoothstep(0.40, 0.68, fbm2(vP.xz * 0.14 + vec2(4.2, 1.9))) * smoothstep(138.0, 56.0, vP.z);
+  float waterLine = smoothstep(2.6, 0.1, vP.y);
+  wet = clamp(max(splash * 0.88, waterLine) * uFxWater, 0.0, 1.0);
+  alb *= mix(1.0, 0.44, wet);
+  specStr = mix(0.08, 0.72, wet);
+  specPow = mix(20.0, 128.0, wet);
  } else if (m == 3) {
-  // Swaying 3D pink cosmos blooms & grass
-  emi += alb * 0.12;
+  float tex = fbm2(vP.xz * 0.35 + vP.y * 0.35);
+  alb *= 0.88 + 0.22 * tex;
+  specStr = 0.26; specPow = 42.0;
  } else if (m == 4) {
-  // Misty cedar tree crown
-  alb *= 0.75 + 0.5 * n3(vP * 0.25);
+  float tex = fbm2(vP.xz * 0.28 + vP.y * 0.22);
+  alb *= 0.84 + 0.30 * tex;
+  specStr = 0.10; specPow = 22.0;
  } else if (m == 5) {
-  // Steam locomotive / steel bridge
-  float shine = pow(sat(dot(N, normalize(uSun + V))), 24.0);
-  emi += uSunC * shine * 0.18;
+  specStr = 0.32; specPow = 54.0;
+ } else if (m == 6) {
+  emi += alb * (1.25 + 0.40 * n2(vP.xz * 0.25));
  }
 
- float nl = dot(N, uSun);
- vec3 amb = mix(mix(uGnd, uHor, smoothstep(-0.5, 0.2, N.y)), uSky, smoothstep(0.1, 0.9, N.y));
- vec3 c = alb * (amb * 0.85 + uSunC * sat(nl) * 0.65) + emi;
-
- // Valley mist in Steam Train world
- float fog = 1.0 - exp(-dist * uFogD);
- if (uWorld == 3) {
-  float valMist = smoothstep(12.0, -34.0, vP.y) * (0.55 + 0.45 * fbm2(vP.xz * 0.015 + uT * 0.04));
-  fog = clamp(fog + valMist * 0.68, 0.0, 0.92);
+ float nl = dot(N, sun);
+ float sunMask = sat(nl);
+ if (uFxKomorebi > 0.5 && (uWorld == 0 || uWorld == 3 || uWorld == 4)) {
+  float kMask = 1.0;
+  if (uWorld == 0) {
+   float zone = smoothstep(42.0, 118.0, vP.z) * smoothstep(210.0, 130.0, vP.z)
+              + exp(-dot(vP.xz - vec2(-48.0, -22.0), vP.xz - vec2(-48.0, -22.0)) / (52.0 * 52.0));
+   kMask = mix(1.0, 0.22 + 0.78 * komorebi(vP, sun, uT), clamp(zone, 0.0, 0.92));
+  } else {
+   kMask = 0.46 + 0.54 * komorebi(vP * 0.22, sun, uT * 0.45);
+  }
+  sunMask *= kMask;
  }
- c = mix(c, uFogC, fog);
+
+ vec3 bounce = (uWorld == 0 && vP.y < 14.0) ? mix(uGnd, vec3(0.14, 0.46, 0.52), 0.55) : uGnd;
+ vec3 amb = mix(mix(bounce, uHor, smoothstep(-0.55, 0.18, N.y)), uSky, smoothstep(0.12, 0.92, N.y));
+ vec3 H = normalize(sun + V);
+ float spec = pow(sat(dot(N, H)), specPow) * specStr * sunMask;
+ vec3 c = alb * (amb * 0.85 + uSunC * sunMask * 0.72) + uSunC * spec + emi;
+
+ float fog = 1.0 - exp(-dist * uFogD * uHaze);
+ if (uWorld == 4) {
+  float valMist = smoothstep(14.0, -34.0, vP.y) * (0.52 + 0.42 * fbm2(vP.xz * 0.015 + uT * 0.04));
+  fog = clamp(fog + valMist * 0.62 * uHaze, 0.0, 0.90);
+ }
+ vec3 fogCol = uFogC;
+ if (uWorld == 0 && uHaze > 0.1) {
+  float sunAmt = pow(sat(dot(-V, sun)), 4.0);
+  fogCol = mix(uFogC, mix(uFogC, vec3(1.05, 0.92, 0.78), 0.36), sunAmt);
+ }
+ c = mix(c, fogCol, clamp(fog, 0.0, 0.92));
  o = vec4(c, 1.0);
 }`, `#version 300 es
 layout(location=0) in vec3 aP;
@@ -539,11 +1107,79 @@ void main(){
  gl_Position = uVP * w;
 }`);
 
-// ======================== HERO DRAGON KNIGHT SHADERS ========================
+// ======================== GPU-INSTANCED PAINTERLY SWAYING FOLIAGE SHADER ========================
+// Uses high-frequency 3D leaf-cluster normal breakup + serrated alpha cutout on tree crowns (vC.a > 0.5)
+// so pines & cedars look like lush Makoto Shinkai / Ghibli foliage instead of smooth low-poly domes!
+const pFoliage = new Prog('foliage', GLSL_NOISE + `
+uniform vec3 uEye, uSun, uSunC, uSky, uHor, uGnd, uFogC;
+uniform float uFogD, uT, uClipY, uIsRefl, uHaze;
+in vec3 vP, vN, vLP;
+in vec4 vC;
+out vec4 o;
+void main(){
+ if (uClipY > -900.0 && vP.y < uClipY) discard;
+ vec3 N = normalize(vN);
+ if ((uIsRefl < 0.5 && !gl_FrontFacing) || (uIsRefl > 0.5 && gl_FrontFacing)) N = -N;
+ vec3 V = normalize(uEye - vP);
+ vec3 sun = normalize(uSun);
+ float dist = length(uEye - vP);
+ vec3 alb = pow(clamp(vC.rgb, 0.0, 1.0), vec3(2.2));
+
+ // Tree canopy foliage (vC.a > 0.5): serrated leaf silhouette cutout + 3D painterly leaf-cluster micro-normals!
+ float ao = 1.0;
+ if (vC.a > 0.5) {
+  float lf1 = n3(vP * 1.45);
+  float lf2 = n3(vP * 3.8 + vec3(4.2, 1.7, 8.3));
+  float rim = 1.0 - abs(dot(N, V));
+  // Erode smooth silhouette edges into natural organic pine-needle / leaf tufts!
+  if (rim > 0.58 && (lf1 * 0.6 + lf2 * 0.4) < (rim - 0.52) * 1.25) discard;
+  // Perturb normal with high-frequency leaf clusters so sunlit & shadowed needle tufts pop!
+  vec3 lGrad = vec3(n3(vP * 2.2 + vec3(0.3,0,0)) - lf1, n3(vP * 2.2 + vec3(0,0.3,0)) - lf1, n3(vP * 2.2 + vec3(0,0,0.3)) - lf1);
+  N = normalize(N + lGrad * 1.65);
+  alb *= mix(vec3(0.52, 0.64, 0.58), vec3(1.42, 1.32, 0.92), lf1 * 0.65 + lf2 * 0.35);
+  ao = smoothstep(-0.3, 0.85, vLP.y * 0.16 + lf1 * 0.45);
+ }
+
+ float nl = dot(N, sun);
+ float sss = sat(-nl) * 0.48 + pow(sat(dot(V, -sun)), 3.0) * 0.28;
+ vec3 amb = mix(mix(uGnd, uHor, smoothstep(-0.4, 0.2, N.y)), uSky, smoothstep(0.1, 0.9, N.y));
+ vec3 c = alb * (amb * 0.82 * ao + uSunC * (sat(nl) * 0.78 + sss * 0.42));
+ float fog = 1.0 - exp(-dist * uFogD * uHaze);
+ c = mix(c, uFogC, clamp(fog, 0.0, 0.92));
+ o = vec4(c, 1.0);
+}`, `#version 300 es
+layout(location=0) in vec3 aP;
+layout(location=1) in vec3 aN;
+layout(location=2) in vec4 aC;
+layout(location=3) in vec4 iPos;
+layout(location=4) in vec4 iRot;
+uniform mat4 uVP;
+uniform float uT, uWindOn;
+out vec3 vP, vN, vLP;
+out vec4 vC;
+void main(){
+ float cy = cos(iRot.x), sy = sin(iRot.x);
+ vec3 lp = aP * iPos.w;
+ float hFrac = clamp(aP.y * 0.45, 0.0, 1.6);
+ float sway = uWindOn > 0.5 ? (sin(uT * 2.1 + iRot.y + iPos.x * 0.09) * 0.24 + sin(uT * 3.7 + iRot.y * 1.7 + iPos.z * 0.11) * 0.09) * hFrac * iPos.w : 0.0;
+ float tilt = iRot.z * hFrac * iPos.w;
+ vec3 pRot = vec3(lp.x * cy + lp.z * sy, lp.y, -lp.x * sy + lp.z * cy);
+ pRot.x += sway + tilt;
+ pRot.z += sway * 0.65;
+ vec3 wp = iPos.xyz + pRot;
+ vP = wp;
+ vLP = aP;
+ vN = vec3(aN.x * cy + aN.z * sy, aN.y, -aN.x * sy + aN.z * cy);
+ float t = iRot.w;
+ vC = vec4(aC.rgb * mix(vec3(0.84, 0.88, 0.86), vec3(1.18, 1.10, 0.94), t), aC.a);
+ gl_Position = uVP * vec4(wp, 1.0);
+}`);
+
+// ======================== HERO DRAGON KNIGHT SHADER (WITH REFLECTION CLIP SUPPORT) ========================
 const pDragon = new Prog('dragon', GLSL_NOISE + `
 uniform vec3 uEyeO, uSun, uSunC, uSky, uHor, uGnd, uL2, uL2C, uL3, uL3C;
 uniform vec4 uPt; uniform vec3 uPtC;
-uniform float uT, uBreath, uBoost;
+uniform float uT, uBreath, uBoost, uClipY, uIsRefl;
 in vec3 vP, vN, vL;
 in vec4 vC, vM;
 out vec4 o;
@@ -562,9 +1198,10 @@ vec3 bumpScale(vec3 N, vec3 p, float freq, float str){
 }
 
 void main(){
+ if (uClipY > -900.0 && vP.y < uClipY) discard;
  vec3 V = normalize(uEyeO - vP);
  vec3 N = normalize(vN);
- if (!gl_FrontFacing) N = -N;
+ if ((uIsRefl < 0.5 && !gl_FrontFacing) || (uIsRefl > 0.5 && gl_FrontFacing)) N = -N;
  int mat = int(vM.x + 0.5);
  vec2 uv = vM.yz;
  vec3 alb = pow(clamp(vC.rgb, 0.0, 1.0), vec3(2.2));
@@ -635,7 +1272,6 @@ void main(){
   c += Lc[i] * F * ggx(nh, a) * g * d * 0.26 * mix(1.0, ao, 0.4);
   c += Lc[i] * alb * sheen * pow(1.0 - nv, 3.0) * sat(nl * 0.7 + 0.3) * 0.28;
  }
- // Analytic sky environment reflection for knight steel & scales
  vec3 R = reflect(-V, N);
  vec3 env = mix(mix(uGnd, uHor, smoothstep(-0.4, 0.15, R.y)), uSky, smoothstep(0.1, 0.85, R.y)) + uSunC * pow(sat(dot(R, uSun)), 16.0) * 0.35;
  vec3 fres = F0 + (max(vec3(1.0 - ro), F0) - F0) * pow(1.0 - nv, 5.0);
@@ -643,7 +1279,6 @@ void main(){
  vec3 rimCol = mix(uHor + uSky * 0.5, uSunC * 0.35 + uL2C * 0.65, 0.5);
  c += rimCol * pow(1.0 - nv, 3.0) * (0.34 + 0.35 * sheen + 0.28 * tr);
 
- // Live Dragon Breath fire point light
  if (uPt.w > 0.0) {
   vec3 d = uPt.xyz - vP; float q = dot(d, d); d /= sqrt(q) + 1e-4;
   float nl = dot(N, d); vec3 H = normalize(d + V);
@@ -664,7 +1299,7 @@ void main(){
  gl_Position = uVP * w;
 }`);
 
-// Additive world-space VFX (wingtip trails, Dragon Fire Breath, Sky Rings, Train Steam!)
+// Additive world-space VFX (wingtip trails, Dragon Fire Breath, Sky Rings, Train Steam)
 const pFX = new Prog('fx', GLSL_NOISE + `
 in vec4 vC; in vec2 vU; uniform float uT; out vec4 o;
 void main(){
@@ -689,7 +1324,7 @@ uniform mat4 uVP;
 out vec4 vC; out vec2 vU;
 void main(){ vC = aC; vU = aU; gl_Position = uVP * vec4(aP, 1.0); }`);
 
-// ======================== PROCEDURAL WORLD MESHES ========================
+// ======================== STATIC, WATER, BOKEH & INSTANCED FOLIAGE BUILDERS ========================
 function makeStaticMesh(verts, indices) {
  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
@@ -702,8 +1337,70 @@ function makeStaticMesh(verts, indices) {
  gl.bindVertexArray(null);
  return { vao, count: indices.length };
 }
-function pushBox(Vout, Iout, cx, cy, cz, sx, sy, sz, col, mat, rotY = 0) {
- const c = cos(rotY), s = sin(rotY);
+
+function makeWaterMesh(x0, x1, z0, z1, nx, nz, waterY, hFn) {
+ const v = new Float32Array(nx * nz * 4);
+ const ix = new Uint32Array((nx - 1) * (nz - 1) * 6);
+ let o = 0;
+ for (let j = 0; j < nz; j++) {
+  const z = mix(z0, z1, j / (nz - 1));
+  for (let i = 0; i < nx; i++) {
+   const x = mix(x0, x1, i / (nx - 1));
+   const d = waterY - hFn(x, z);
+   v[o++] = x; v[o++] = waterY; v[o++] = z; v[o++] = d;
+  }
+ }
+ let k = 0;
+ for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+  const a = j * nx + i;
+  ix[k++] = a; ix[k++] = a + nx; ix[k++] = a + 1;
+  ix[k++] = a + 1; ix[k++] = a + nx; ix[k++] = a + nx + 1;
+ }
+ const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+ const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+ const eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
+ gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 16, 12);
+ gl.bindVertexArray(null);
+ return { vao, count: ix.length, waterY };
+}
+
+function makeInstancedMesh(baseVerts, baseIdx, instData) {
+ // instData: Float32Array of 8 floats per instance (iPos: vec4, iRot: vec4)
+ const count = instData.length / 8;
+ const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+ const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+ gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(baseVerts), gl.STATIC_DRAW);
+ const eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
+ gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(baseIdx), gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+ gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+ gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24);
+ const ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ib);
+ gl.bufferData(gl.ARRAY_BUFFER, instData, gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(3, 1);
+ gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(4, 1);
+ gl.bindVertexArray(null);
+ return { vao, idxCount: baseIdx.length, instCount: count };
+}
+
+function makeBokehBuffer(data) {
+ const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+ const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+ gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(0, 1);
+ gl.bindVertexArray(null);
+ return { vao, count: data.length / 4 };
+}
+
+function pushBox(Vout, Iout, cx, cy, cz, sx, sy, sz, col, mat, rotY = 0, tiltX = 0, tiltZ = 0) {
+ const cyr = cos(rotY), syr = sin(rotY), cxr = cos(tiltX), sxr = sin(tiltX), czr = cos(tiltZ), szr = sin(tiltZ);
+ const rot = p => {
+  let x = p[0], y = p[1], z = p[2];
+  let y1 = y * cxr - z * sxr, z1 = y * sxr + z * cxr; y = y1; z = z1;
+  let x2 = x * czr - y * szr, y2 = x * szr + y * czr; x = x2; y = y2;
+  return [x * cyr + z * syr, y, -x * syr + z * cyr];
+ };
  const faces = [
   [[0,0,1], [[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]]],
   [[0,0,-1], [[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]]],
@@ -714,47 +1411,375 @@ function pushBox(Vout, Iout, cx, cy, cz, sx, sy, sz, col, mat, rotY = 0) {
  ];
  for (const [n, pts] of faces) {
   const base = Vout.length / 10;
-  const nx = n[0]*c + n[2]*s, nz = -n[0]*s + n[2]*c;
+  const rn = rot(n);
   for (const p of pts) {
-   const lx = p[0]*sx, ly = p[1]*sy, lz = p[2]*sz;
-   Vout.push(cx + lx*c + lz*s, cy + ly, cz - lx*s + lz*c, nx, n[1], nz, col[0], col[1], col[2], mat);
+   const rp = rot([p[0]*sx, p[1]*sy, p[2]*sz]);
+   Vout.push(cx + rp[0], cy + rp[1], cz + rp[2], rn[0], rn[1], rn[2], col[0], col[1], col[2], mat);
   }
   Iout.push(base, base+1, base+2, base, base+2, base+3);
  }
 }
-function pushCone(Vout, Iout, cx, y0, cz, r, h, seg, col, mat) {
+
+function pushCyl(Vout, Iout, cx, y0, cz, r0, r1, h, seg, col, mat) {
  const base = Vout.length / 10;
- Vout.push(cx, y0 + h, cz, 0, 1, 0, col[0], col[1], col[2], mat);
  for (let i = 0; i <= seg; i++) {
   const a = i / seg * TAU, ca = cos(a), sa = sin(a);
-  Vout.push(cx + ca * r, y0, cz + sa * r, ca * 0.85, 0.5, sa * 0.85, col[0], col[1], col[2], mat);
+  const ny = (r0 - r1) / Math.hypot(h, r0 - r1), nr = h / Math.hypot(h, r0 - r1);
+  Vout.push(cx + ca * r0, y0,     cz + sa * r0, ca * nr, ny, sa * nr, col[0], col[1], col[2], mat);
+  Vout.push(cx + ca * r1, y0 + h, cz + sa * r1, ca * nr, ny, sa * nr, col[0], col[1], col[2], mat);
  }
- for (let i = 0; i < seg; i++) Iout.push(base, base + 1 + i, base + 2 + i);
+ for (let i = 0; i < seg; i++) {
+  const a = base + i * 2;
+  Iout.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+ }
+ // Top cap
+ const tc = Vout.length / 10;
+ Vout.push(cx, y0 + h, cz, 0, 1, 0, col[0], col[1], col[2], mat);
+ for (let i = 0; i < seg; i++) Iout.push(tc, base + i * 2 + 1, base + (i + 1) * 2 + 1);
 }
 
-// World height functions (also used for real-time terrain collision!)
-function cityH(x, z) {
- if (x > 48 && z > -260 && z < 880) return 0; // harbour bay
- const d = max(0, 40 - x);
- return 3.0 + d * 0.14 + (d > 260 ? (d - 260) * 0.35 : 0);
-}
-function meadowH(x, z) {
- return Math.sin(x * 0.008) * 18 + Math.cos(z * 0.007) * 22 + fbm2JS(x * 0.006, z * 0.006) * 34 - 16;
-}
-function trainH(x, z) {
- // Deep V-gorge along x = 0 so the steel viaduct bridge spans high above the valley!
- const gorge = sstep(14, 150, abs(x)) * 82;
- return -42 + gorge + fbm2JS(x * 0.011 + 3, z * 0.011) * 26;
+function pushDome(Vout, Iout, cx, cy, cz, rx, ry, rz, nu, nv, col, mat) {
+ const base = Vout.length / 10;
+ for (let j = 0; j <= nv; j++) {
+  const phi = (j / nv) * PI, sp = sin(phi), cp = cos(phi);
+  for (let i = 0; i <= nu; i++) {
+   const th = (i / nu) * TAU, ct = cos(th), st = sin(th);
+   Vout.push(cx + ct * sp * rx, cy + cp * ry, cz + st * sp * rz, ct * sp, cp, st * sp, col[0], col[1], col[2], mat);
+  }
+ }
+ const st = nu + 1;
+ for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+  const a = base + j * st + i;
+  Iout.push(a, a + st, a + 1, a + 1, a + st, a + st + 1);
+ }
 }
 
-const WORLD_MESHES = {};
-function buildWorldMesh(id) {
- if (WORLD_MESHES[id]) return WORLD_MESHES[id];
- const v = [], ix = [], R = rng(id.charCodeAt(0) * 9973);
+function pushRope(Vout, Iout, p0, p1, sag, thick, segs, col, mat) {
+ for (let i = 0; i < segs; i++) {
+  const t0 = i / segs, t1 = (i + 1) / segs;
+  const a = V.mix(p0, p1, t0), b = V.mix(p0, p1, t1);
+  a[1] -= sin(t0 * PI) * sag; b[1] -= sin(t1 * PI) * sag;
+  const mid = V.mix(a, b, 0.5), d = V.sub(b, a), len = V.len(d);
+  const yaw = Math.atan2(d[0], d[2]);
+  pushBox(Vout, Iout, mid[0], mid[1], mid[2], thick, thick, len + 0.08, col, mat, yaw);
+ }
+}
 
- if (id === 'E') {
-  // Ground hillside west of harbour + waterfront quay
-  const nx = 44, nz = 64, x0 = -520, x1 = 90, z0 = -520, z1 = 920;
+// ======================== BASE FOLIAGE PROTOTYPE MESHES (FOR GPU INSTANCING) ========================
+function makeSunflowerProto() {
+ const v = [], ix = [];
+ // Leafy stem
+ pushCyl(v, ix, 0, 0, 0, 0.08, 0.055, 2.35, 5, [0.18, 0.44, 0.14], 0);
+ // Broad leaves along stem
+ pushBox(v, ix, 0.28, 1.05, 0.05, 0.62, 0.06, 0.34, [0.20, 0.48, 0.15], 0, 0.2, 0.2, 0.38);
+ pushBox(v, ix, -0.26, 1.48, -0.06, 0.56, 0.06, 0.30, [0.22, 0.52, 0.16], 0, -0.3, -0.15, -0.36);
+ // Dark chocolate seed center facing forward/up (+z tilted toward sun)
+ const hy = 2.42;
+ pushDome(v, ix, 0, hy, 0.14, 0.30, 0.30, 0.14, 8, 5, [0.18, 0.10, 0.04], 0);
+ // 12 Radiant Golden Sunflower Petals arranged around bloom disc!
+ for (let i = 0; i < 12; i++) {
+  const a = i / 12 * TAU, ca = cos(a), sa = sin(a);
+  const b = v.length / 10;
+  const rIn = 0.26, rOut = 0.68, pw = 0.12;
+  const px = -sa * pw, py = ca * pw;
+  const c0 = [0.96, 0.72, 0.08], c1 = [1.0, 0.86, 0.16];
+  v.push(ca * rIn - px, hy + sa * rIn - py, 0.10, ca * 0.2, sa * 0.2, 0.96, c0[0], c0[1], c0[2], 0);
+  v.push(ca * rIn + px, hy + sa * rIn + py, 0.10, ca * 0.2, sa * 0.2, 0.96, c0[0], c0[1], c0[2], 0);
+  v.push(ca * rOut,     hy + sa * rOut,     0.02, ca * 0.3, sa * 0.3, 0.92, c1[0], c1[1], c1[2], 0);
+  ix.push(b, b + 1, b + 2);
+ }
+ return { v, ix };
+}
+
+// Sculpted Layered Japanese Coastal Pine (painterly serrated canopy mat=1, bark mat=0)
+function makeCoastalPineProto() {
+ const v = [], ix = [];
+ pushCyl(v, ix, 0, -0.3, 0, 0.30, 0.18, 3.6, 6, [0.22, 0.15, 0.10], 0);
+ pushCyl(v, ix, 0.16, 2.8, 0.08, 0.18, 0.09, 2.2, 6, [0.20, 0.14, 0.09], 0);
+ const pads = [
+  [-0.95, 3.2,  0.45, 1.55, 0.68, 1.38, [0.08, 0.25, 0.10]],
+  [ 1.05, 3.6, -0.35, 1.65, 0.72, 1.48, [0.10, 0.29, 0.11]],
+  [-0.45, 4.3, -0.65, 1.50, 0.70, 1.40, [0.12, 0.33, 0.12]],
+  [ 0.55, 4.7,  0.52, 1.38, 0.68, 1.28, [0.15, 0.38, 0.13]],
+  [ 0.10, 5.4,  0.05, 1.28, 0.72, 1.22, [0.19, 0.43, 0.15]]
+ ];
+ for (const [x, y, z, rx, ry, rz, col] of pads) pushDome(v, ix, x, y, z, rx, ry, rz, 8, 5, col, 1);
+ return { v, ix };
+}
+
+// Sculpted 3D Pink Cosmos Wildflower Clump + Emerald Grass Blades (for World C)
+function makeCosmosProto() {
+ const v = [], ix = [];
+ for (let g = 0; g < 3; g++) {
+  const ang = g * 2.1, ca = cos(ang), sa = sin(ang), b = v.length / 10;
+  v.push(ca * 0.1 - sa * 0.12, 0, sa * 0.1 + ca * 0.12, 0, 1, 0, 0.16, 0.42, 0.14, 0);
+  v.push(ca * 0.1 + sa * 0.12, 0, sa * 0.1 - ca * 0.12, 0, 1, 0, 0.16, 0.42, 0.14, 0);
+  v.push(ca * 0.55, 1.35, sa * 0.55, ca * 0.3, 0.9, sa * 0.3, 0.30, 0.58, 0.20, 0);
+  ix.push(b, b + 1, b + 2);
+ }
+ for (const [ox, oy, oz, sc] of [[0, 1.55, 0, 1.0], [0.45, 1.22, 0.32, 0.78]]) {
+  pushDome(v, ix, ox, oy, oz, 0.14 * sc, 0.08 * sc, 0.14 * sc, 5, 3, [0.98, 0.82, 0.22], 0);
+  for (let p = 0; p < 6; p++) {
+   const a = p / 6 * TAU, ca = cos(a), sa = sin(a), b = v.length / 10;
+   const r1 = 0.56 * sc, pw = 0.18 * sc;
+   v.push(ox, oy, oz, 0, 1, 0, 0.94, 0.36, 0.58, 0);
+   v.push(ox + ca * r1 - sa * pw, oy + 0.08 * sc, oz + sa * r1 + ca * pw, 0, 1, 0, 1.0, 0.70, 0.84, 0);
+   v.push(ox + ca * r1 + sa * pw, oy + 0.08 * sc, oz + sa * r1 - ca * pw, 0, 1, 0, 1.0, 0.70, 0.84, 0);
+   ix.push(b, b + 1, b + 2);
+  }
+ }
+ return { v, ix };
+}
+
+// Multi-Tiered Layered Valley Cedar (painterly serrated canopy mat=1, bark mat=0)
+function makeCedarProto() {
+ const v = [], ix = [];
+ pushCyl(v, ix, 0, -0.5, 0, 0.40, 0.15, 4.5, 6, [0.20, 0.14, 0.10], 0);
+ const tiers = [
+  [2.8, 3.2, 1.7, [0.06, 0.20, 0.09]],
+  [5.2, 2.7, 1.6, [0.08, 0.25, 0.10]],
+  [7.4, 2.1, 1.5, [0.11, 0.31, 0.12]],
+  [9.4, 1.4, 1.4, [0.16, 0.37, 0.14]]
+ ];
+ for (const [y, r, h, col] of tiers) {
+  for (let k = 0; k < 5; k++) {
+   const a = k / 5 * TAU + y * 0.7;
+   pushDome(v, ix, cos(a) * r * 0.42, y, sin(a) * r * 0.42, r * 0.68, h * 0.56, r * 0.68, 7, 4, col, 1);
+  }
+  pushDome(v, ix, 0, y + h * 0.35, 0, r * 0.55, h * 0.62, r * 0.55, 7, 4, col, 1);
+ }
+ return { v, ix };
+}
+
+// ======================== DYNAMIC LANDMARK MESHES (COASTAL FERRY, ROWBOAT, STEAM TRAIN) ========================
+let FERRY_MESH = null, ROWBOAT_MESH = null, TRAIN_MESH = null;
+function getFerryMesh() {
+ if (FERRY_MESH) return FERRY_MESH;
+ const v = [], ix = [];
+ pushBox(v, ix, 0, 1.6, 0, 26.0, 3.2, 7.6, [0.95, 0.96, 0.98], 3);
+ pushBox(v, ix, 0, 0.35, 0, 26.4, 1.1, 7.8, [0.10, 0.34, 0.68], 3);
+ pushBox(v, ix, 13.8, 1.8, 0, 5.2, 3.0, 5.2, [0.95, 0.96, 0.98], 3, PI * 0.25);
+ pushBox(v, ix, 1.0, 4.4, 0, 17.5, 2.6, 6.2, [0.96, 0.97, 0.99], 3);
+ pushBox(v, ix, 1.2, 4.6, 3.16, 15.2, 1.05, 0.12, [0.08, 0.14, 0.24], 3);
+ pushBox(v, ix, 1.2, 4.6,-3.16, 15.2, 1.05, 0.12, [0.08, 0.14, 0.24], 3);
+ pushBox(v, ix, 5.4, 6.6, 0, 7.6, 2.0, 5.2, [0.96, 0.97, 0.99], 3);
+ pushBox(v, ix, 9.28, 6.7, 0, 0.12, 0.95, 4.4, [0.08, 0.16, 0.28], 3);
+ pushBox(v, ix, 0, 3.3, 3.85, 24.0, 0.38, 0.14, [0.14, 0.42, 0.78], 3);
+ pushBox(v, ix, 0, 3.3,-3.85, 24.0, 0.38, 0.14, [0.14, 0.42, 0.78], 3);
+ pushCyl(v, ix, -3.5, 5.6, 0, 0.95, 0.78, 3.2, 8, [0.14, 0.42, 0.76], 3);
+ pushCyl(v, ix, -3.5, 8.2, 0, 0.82, 0.78, 0.6, 8, [0.88, 0.22, 0.18], 3);
+ pushCyl(v, ix, 6.2, 7.6, 0, 0.12, 0.06, 4.0, 6, [0.92, 0.93, 0.95], 3);
+ return FERRY_MESH = makeStaticMesh(v, ix);
+}
+
+function getRowboatMesh() {
+ if (ROWBOAT_MESH) return ROWBOAT_MESH;
+ const v = [], ix = [];
+ pushBox(v, ix, 0, 0.25, 0, 2.4, 0.68, 6.2, [0.64, 0.44, 0.28], 2);
+ pushBox(v, ix, 0, 0.58, 0, 2.1, 0.22, 5.5, [0.46, 0.30, 0.18], 2);
+ pushBox(v, ix, 0, 0.72, 0.4, 2.2, 0.14, 0.52, [0.72, 0.52, 0.34], 2);
+ pushBox(v, ix, 0, 0.72, -1.2, 2.0, 0.14, 0.48, [0.72, 0.52, 0.34], 2);
+ pushBox(v, ix, 0, 0.32, 3.3, 1.5, 0.62, 1.5, [0.62, 0.42, 0.26], 2, PI * 0.25);
+ return ROWBOAT_MESH = makeStaticMesh(v, ix);
+}
+
+function getTrainMesh() {
+ if (TRAIN_MESH) return TRAIN_MESH;
+ const v = [], ix = [];
+ pushCyl(v, ix, 0, 1.4, -4.5, 1.45, 1.45, 0.1, 8, [0.12, 0.13, 0.15], 5);
+ pushBox(v, ix, 0, 2.4, -4.5, 3.0, 2.8, 10.2, [0.11, 0.12, 0.14], 5);
+ pushBox(v, ix, 0, 3.3,  2.2, 3.3, 4.1, 3.9,  [0.14, 0.14, 0.16], 5);
+ pushCyl(v, ix, 0, 3.6, -7.8, 0.46, 0.58, 2.4, 8, [0.09, 0.09, 0.11], 5);
+ pushBox(v, ix, 0, 3.2, -9.7, 1.1, 1.1, 0.4,  [1.0, 0.92, 0.65], 6);
+ pushBox(v, ix, 0, 2.2,  7.5, 3.0, 2.6, 6.0,  [0.13, 0.13, 0.15], 5);
+ for (let c = 0; c < 5; c++) {
+  const cz = 18.6 + c * 15.8;
+  pushBox(v, ix, 0, 2.6, cz, 3.1, 3.3, 14.0, [0.24, 0.14, 0.11], 5);
+  pushBox(v, ix, 0, 4.4, cz, 3.3, 0.6, 14.4, [0.16, 0.16, 0.18], 5);
+  pushBox(v, ix, 1.58, 2.8, cz, 0.08, 1.1, 11.4, [0.98, 0.78, 0.42], 6);
+  pushBox(v, ix,-1.58, 2.8, cz, 0.08, 1.1, 11.4, [0.98, 0.78, 0.42], 6);
+ }
+ return TRAIN_MESH = makeStaticMesh(v, ix);
+}
+
+// ======================== WORLD STATIC GEOMETRY + WATER + FOLIAGE + 9,000 BOKEH ========================
+const WORLD_DATA = {};
+function getWorldData(id) {
+ if (WORLD_DATA[id]) return WORLD_DATA[id];
+ const v = [], ix = [], R = rng(id.charCodeAt(0) * 9973 + 17);
+ const foliage = [];
+ let water = null, bokeh = null;
+
+ if (id === 'W') {
+  // ==== WORLD W: 夏日鳥居海灣 (SUMMER TORII BAY — KANAWORKS MAKOTO SHINKAI EDITION) ====
+  const nx = 124, nz = 124, x0 = -560, x1 = 560, z0 = -560, z1 = 300;
+  const b0 = v.length / 10;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+   const x = mix(x0, x1, i / (nx - 1)), z = mix(z0, z1, j / (nz - 1)), y = bayH(x, z);
+   const n = V.norm([bayH(x - 3.5, z) - bayH(x + 3.5, z), 7.0, bayH(x, z - 3.5) - bayH(x, z + 3.5)]);
+   v.push(x, y, z, n[0], n[1], n[2], 0.36, 0.56, 0.28, 0);
+  }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+   const a = b0 + j * nx + i; ix.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1);
+  }
+
+  // Sunlit Coastal Promenade Seawall + Right-side Sunflower Breakwater Embankment (visible right beside pier!)
+  pushBox(v, ix, 0, 1.9, 134, 180, 4.2, 16, [0.76, 0.74, 0.68], 4);
+  pushBox(v, ix, 0, 4.15, 126.4, 180, 0.55, 0.9, [0.84, 0.82, 0.77], 4);
+  pushBox(v, ix, 18.5, 1.8, 104, 16, 4.4, 46, [0.74, 0.72, 0.66], 4); // sunlit right-side seawall flowerbed!
+  pushBox(v, ix, 18.5, 4.05, 104, 14.2, 0.65, 44, [0.22, 0.38, 0.16], 0); // lush soil bed for swaying sunflowers!
+  for (let s = 0; s < 5; s++) pushBox(v, ix, -10.5, 3.3 - s * 0.65, 123.5 - s * 1.4, 5.2, 0.62, 1.5, [0.78, 0.76, 0.71], 4);
+
+  // Coastal Timber Pergola Shelter framing the pier entrance (overhead rafters + glass wind chime!)
+  const pergZ = 128;
+  for (const px of [-9.5, 9.5]) for (const pz of [pergZ - 4.5, pergZ + 4.5]) {
+   pushBox(v, ix, px, 7.6, pz, 0.72, 7.2, 0.72, [0.36, 0.24, 0.16], 4);
+  }
+  pushBox(v, ix, 0, 11.4, pergZ - 4.5, 21.5, 0.68, 0.72, [0.34, 0.22, 0.15], 4);
+  pushBox(v, ix, 0, 11.4, pergZ + 4.5, 21.5, 0.68, 0.72, [0.34, 0.22, 0.15], 4);
+  for (let r = -9; r <= 9; r += 1.8) pushBox(v, ix, r, 11.85, pergZ, 0.34, 0.42, 11.8, [0.40, 0.27, 0.18], 4);
+  pushBox(v, ix, 0, 12.25, pergZ, 22.0, 0.24, 12.2, [0.30, 0.21, 0.15], 4);
+  pushBox(v, ix, -1.8, 10.6, pergZ - 4.5, 0.06, 1.4, 0.06, [0.85, 0.16, 0.14], 6);
+  pushDome(v, ix, -1.8, 9.7, pergZ - 4.5, 0.42, 0.44, 0.42, 8, 6, [0.76, 0.94, 1.0], 6);
+  pushBox(v, ix, -1.8, 8.7, pergZ - 4.5, 0.24, 0.92, 0.04, [0.96, 0.30, 0.24], 6, 0.12);
+
+  // Weathered Wooden Pier with 58 Individually Varied Planks + Cross-Plank Wetness + Drooping Rope Railings!
+  pushBox(v, ix, -4.4, 2.2, 83, 0.65, 0.85, 86, [0.36, 0.26, 0.18], 2);
+  pushBox(v, ix,  4.4, 2.2, 83, 0.65, 0.85, 86, [0.36, 0.26, 0.18], 2);
+  const postsL = [], postsR = [];
+  for (let pz = 122; pz >= 42; pz -= 10) {
+   for (const sx of [-5.2, 5.2]) {
+    pushCyl(v, ix, sx, -9.5, pz, 0.42, 0.38, 14.5, 7, [0.34, 0.25, 0.19], 2);
+    pushCyl(v, ix, sx, 4.95, pz, 0.40, 0.36, 0.24, 7, [0.76, 0.72, 0.64], 2);
+   }
+   postsL.push([-5.2, 4.65, pz]); postsR.push([5.2, 4.65, pz]);
+  }
+  for (let i = 0; i < postsL.length - 1; i++) {
+   pushRope(v, ix, postsL[i], postsL[i + 1], 0.65, 0.14, 6, [0.78, 0.68, 0.48], 2);
+   pushRope(v, ix, postsR[i], postsR[i + 1], 0.65, 0.14, 6, [0.78, 0.68, 0.48], 2);
+  }
+  let curZ = 125.6;
+  for (let p = 0; p < 58 && curZ > 39.5; p++) {
+   const pw = 1.18 + R() * 0.46, gap = 0.08 + R() * 0.09, len = 10.6 + (R() - 0.5) * 0.65;
+   const dy = (R() - 0.5) * 0.07, tone = 0.56 + R() * 0.22;
+   pushBox(v, ix, (R() - 0.5) * 0.18, 2.86 + dy, curZ - pw * 0.5, len, 0.34, pw, [tone * 1.05, tone * 0.88, tone * 0.70], 2, (R() - 0.5) * 0.014, (R() - 0.5) * 0.012, (R() - 0.5) * 0.014);
+   curZ -= pw + gap;
+  }
+  pushDome(v, ix, 5.2, 4.1, 42.6, 0.72, 0.72, 0.28, 10, 6, [0.92, 0.20, 0.16], 3);
+  pushDome(v, ix, 5.2, 4.1, 42.6, 0.34, 0.34, 0.34, 8, 5, [0.96, 0.96, 0.96], 3);
+
+  // ICONIC VERMILION TORII GATE (海上鳥居) on Sacred Pine Islet
+  {
+   const tx = -22, tz = -18, ty = max(0.4, bayH(tx, tz));
+   const RED = [0.88, 0.15, 0.09], DARK = [0.14, 0.13, 0.15];
+   for (const s of [-5.2, 5.2]) {
+    pushCyl(v, ix, tx + s, ty - 2.0, tz, 1.35, 1.15, 3.2, 8, DARK, 4);
+    pushCyl(v, ix, tx + s, ty + 1.0, tz, 0.96, 0.78, 14.5, 10, RED, 3);
+   }
+   pushBox(v, ix, tx, ty + 12.2, tz, 15.8, 1.05, 0.95, RED, 3);
+   pushBox(v, ix, tx, ty + 14.0, tz, 1.5, 2.5, 0.75, DARK, 3);
+   pushBox(v, ix, tx, ty + 14.0, tz + 0.38, 1.0, 1.9, 0.12, [0.92, 0.76, 0.28], 6);
+   pushBox(v, ix, tx, ty + 15.6, tz, 18.8, 1.25, 1.55, RED, 3);
+   pushBox(v, ix, tx, ty + 16.45, tz, 19.6, 0.55, 1.75, DARK, 3);
+   pushBox(v, ix, tx - 9.4, ty + 16.1, tz, 3.8, 1.15, 1.65, RED, 3, 0, 0, -0.26);
+   pushBox(v, ix, tx + 9.4, ty + 16.1, tz, 3.8, 1.15, 1.65, RED, 3, 0, 0,  0.26);
+   for (const [lx, lz] of [[-13, -12], [-31, -12]]) {
+    const ly = max(0.3, bayH(lx, lz));
+    pushCyl(v, ix, lx, ly - 1, lz, 0.75, 0.55, 3.2, 6, [0.58, 0.58, 0.55], 4);
+    pushBox(v, ix, lx, ly + 2.7, lz, 0.85, 0.95, 0.85, [1.0, 0.82, 0.44], 6);
+    pushDome(v, ix, lx, ly + 3.5, lz, 1.25, 0.55, 1.25, 6, 4, [0.46, 0.47, 0.45], 4);
+   }
+  }
+
+  // White Coastal Lighthouse & Keeper's Cottage on Eastern Cape
+  {
+   const lx = 156, lz = -34, ly = max(14, bayH(lx, lz));
+   pushCyl(v, ix, lx, ly - 4, lz, 4.2, 2.8, 24.0, 10, [0.96, 0.97, 0.98], 3);
+   pushCyl(v, ix, lx, ly + 13.5, lz, 3.4, 3.2, 2.4, 10, [0.88, 0.22, 0.16], 3);
+   pushCyl(v, ix, lx, ly + 19.6, lz, 3.5, 3.5, 0.8, 10, [0.88, 0.22, 0.16], 3);
+   pushCyl(v, ix, lx, ly + 20.4, lz, 2.2, 2.2, 3.2, 10, [1.0, 0.94, 0.70], 6);
+   pushDome(v, ix, lx, ly + 23.6, lz, 2.5, 1.8, 2.5, 10, 6, [0.86, 0.20, 0.16], 3);
+   pushBox(v, ix, lx - 9, ly + 1.5, lz + 6, 9.5, 5.2, 6.8, [0.94, 0.93, 0.90], 3);
+   pushBox(v, ix, lx - 9, ly + 4.8, lz + 6, 10.6, 1.6, 7.6, [0.22, 0.36, 0.56], 3);
+  }
+
+  // GPU-Instanced Swaying Golden Sunflowers (2,400 instances — including lush showcase cluster right beside the wooden pier!)
+  {
+   const sf = makeSunflowerProto();
+   const inst = new Float32Array(2400 * 8);
+   let n = 0;
+   for (let i = 0; i < 2400; i++) {
+    let fx, fz, fy;
+    if (i < 550) {
+     // Hero foreground sunflower cluster on the sunlit right-hand seawall terrace beside the pier!
+     fx = 12.0 + R() * 12.8;
+     fz = 83.0 + R() * 42.0;
+     fy = 4.25;
+    } else if (i < 1600) {
+     const side = (i < 1150) ? 1 : -1;
+     fx = side * (8.5 + R() * 88);
+     fz = 126 + R() * 38;
+     fy = bayH(fx, fz);
+     if (fy < 1.2) continue;
+    } else {
+     fx = (R() - 0.5) * 260;
+     fz = 148 + R() * 82;
+     fy = bayH(fx, fz);
+     if (fy < 1.2) continue;
+    }
+    const sc = (i < 550) ? (1.15 + R() * 1.15) : (0.85 + R() * 0.95);
+    inst[n++] = fx; inst[n++] = fy - 0.1; inst[n++] = fz; inst[n++] = sc;
+    inst[n++] = (R() - 0.5) * 1.2;
+    inst[n++] = R() * TAU;
+    inst[n++] = (R() - 0.5) * 0.34;
+    inst[n++] = R();
+   }
+   foliage.push(makeInstancedMesh(sf.v, sf.ix, inst.subarray(0, n)));
+  }
+
+  // GPU-Instanced Japanese Black Pine Trees (1,600 instances with painterly serrated foliage!)
+  {
+   const pn = makeCoastalPineProto();
+   const inst = new Float32Array(1650 * 8);
+   let n = 0;
+   const placePine = (x, z, scMin, scMax) => {
+    const y = bayH(x, z);
+    if (y < 2.2) return;
+    if (Math.hypot(x + 22, z + 18) < 12.0) return;
+    if (abs(x) < 18 && z > 105 && z < 158) return;
+    inst[n++] = x; inst[n++] = y - 0.4; inst[n++] = z; inst[n++] = scMin + R() * (scMax - scMin);
+    inst[n++] = R() * TAU; inst[n++] = R() * TAU; inst[n++] = (R() - 0.5) * 0.16; inst[n++] = R();
+   };
+   for (let i = 0; i < 140; i++) placePine(-48 + (R() - 0.5) * 68, -22 + (R() - 0.5) * 52, 1.3, 2.7);
+   for (let i = 0; i < 160; i++) placePine(-145 + (R() - 0.5) * 90, -95 + (R() - 0.5) * 76, 1.6, 3.4);
+   for (let i = 0; i < 180; i++) placePine(162 + (R() - 0.5) * 115, -32 + (R() - 0.5) * 90, 1.5, 3.1);
+   for (let i = 0; i < 320; i++) placePine((R() - 0.5) * 340, 148 + R() * 110, 1.6, 3.3);
+   for (let i = 0; i < 820; i++) placePine((R() - 0.5) * 780, -210 - R() * 260, 2.6, 5.6);
+   foliage.push(makeInstancedMesh(pn.v, pn.ix, inst.subarray(0, n)));
+  }
+
+  water = makeWaterMesh(-620, 620, -620, 320, 118, 118, 0.0, bayH);
+
+  // 9,000 Sea-Surface Glitter & Bokeh Light Points
+  {
+   const b = new Float32Array(9000 * 4);
+   let o = 0;
+   for (let i = 0; i < 9000; i++) {
+    const near = i < 5800;
+    const bx = near ? (R() - 0.5) * 340 : (R() - 0.5) * 840;
+    const bz = near ? -210 + R() * 345 : -460 + R() * 640;
+    if (bayH(bx, bz) > -0.25) {
+     b[o++] = (R() - 0.5) * 180; b[o++] = 0.1; b[o++] = -140 + R() * 220; b[o++] = R();
+    } else {
+     b[o++] = bx; b[o++] = 0.1; b[o++] = bz; b[o++] = R();
+    }
+   }
+   bokeh = makeBokehBuffer(b);
+  }
+
+ } else if (id === 'E') {
+  // ==== WORLD E: UPGRADED NIGHT HARBOUR CITY + SUSPENSION BRIDGE + REAL-TIME WATER REFLECTIONS ====
+  const nx = 68, nz = 84, x0 = -520, x1 = 440, z0 = -520, z1 = 920;
   const b0 = v.length / 10;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
    const x = mix(x0, x1, i / (nx - 1)), z = mix(z0, z1, j / (nz - 1)), y = cityH(x, z);
@@ -764,127 +1789,172 @@ function buildWorldMesh(id) {
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
    const a = b0 + j * nx + i; ix.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1);
   }
-  // 340 Illuminated Skyscrapers & European coastal blocks
-  for (let i = 0; i < 340; i++) {
-   const bx = -420 + R() * 448;
-   const bz = -420 + R() * 1240;
-   if (abs(bx - 18) < 12) continue; // grand illuminated waterfront avenue!
-   const gy = cityH(bx, bz);
+  for (let i = 0; i < 360; i++) {
+   const bx = -420 + R() * 448, bz = -420 + R() * 1240;
+   if (abs(bx - 18) < 12) continue;
+   const gy = cityH(bx, bz); if (gy < 1.0) continue;
    const nearWater = sstep(-240, 10, bx);
-   const w = 14 + R() * 20, d = 14 + R() * 22;
-   const h = (24 + Math.pow(R(), 1.6) * 95) * (0.65 + 0.55 * nearWater);
+   const w = 13 + R() * 20, d = 13 + R() * 22;
+   const h = (26 + Math.pow(R(), 1.55) * 102) * (0.65 + 0.55 * nearWater);
    const shade = 0.14 + R() * 0.14;
-   pushBox(v, ix, bx, gy + h * 0.5 - 2, bz, w, h + 4, d, [shade, shade * 1.04, shade * 1.22], 1, (R() - 0.5) * 0.12);
-   if (h > 75 && R() < 0.6) pushBox(v, ix, bx, gy + h + 5, bz, w * 0.55, 12, d * 0.55, [shade * 0.9, shade, shade * 1.25], 1);
-  }
-  // Hilltop Citadel Castle on eastern rocky headland across the bay!
-  pushCone(v, ix, 290, -4, 150, 115, 52, 16, [0.16, 0.15, 0.20], 0);
-  pushBox(v, ix, 290, 56, 150, 48, 28, 36, [0.52, 0.42, 0.30], 2);
-  for (const [tx, tz, th] of [[270,136,42],[310,136,42],[270,164,38],[310,164,38],[290,150,56]]) {
-   pushBox(v, ix, tx, 48 + th * 0.5, tz, 11, th, 11, [0.58, 0.46, 0.32], 2);
-   pushCone(v, ix, tx, 48 + th, tz, 8, 16, 8, [0.36, 0.20, 0.22], 2);
-  }
-  // Harbour piers & glowing yachts lined up in the bay!
-  for (let p = 0; p < 7; p++) {
-   const pz = 180 + p * 82;
-   pushBox(v, ix, 125, 1.5, pz, 130, 2.2, 4.5, [0.24, 0.22, 0.24], 1);
-   for (let k = 0; k < 5; k++) {
-    const yx = 76 + k * 24 + (R() - 0.5) * 4;
-    pushBox(v, ix, yx, 2.8, pz + 9, 5.5, 3.2, 13, [0.85, 0.80, 0.72], 2);
-    pushBox(v, ix, yx, 2.8, pz - 9, 5.5, 3.2, 13, [0.82, 0.76, 0.70], 2);
+   pushBox(v, ix, bx, gy + h * 0.5 - 2, bz, w, h + 4, d, [shade, shade * 1.05, shade * 1.24], 1, (R() - 0.5) * 0.10);
+   if (h > 68 && R() < 0.72) {
+    pushBox(v, ix, bx, gy + h + 6, bz, w * 0.62, 14, d * 0.62, [shade * 0.9, shade, shade * 1.28], 1);
+    pushCyl(v, ix, bx, gy + h + 13, bz, 0.5, 0.15, 16, 6, [0.95, 0.35, 0.25], 6);
    }
   }
-  // Colorful glowing Hot Air Balloons floating under the moon
-  for (const [bx, by, bz, r, col] of [[220,165,240,14,[0.92,0.34,0.20]], [165,195,90,10,[0.95,0.68,0.24]], [-95,180,310,12,[0.30,0.62,0.92]], [260,150,480,11,[0.90,0.38,0.48]]]) {
-   pushCone(v, ix, bx, by, bz, r, r * 1.4, 10, col, 2);
-   pushCone(v, ix, bx, by, bz, r, -r * 0.9, 10, [0.95, 0.82, 0.42], 2);
+  // Illuminated Harbour Suspension Bridge
+  {
+   const bz = -140;
+   pushBox(v, ix, 165, 28, bz, 260, 2.6, 11, [0.22, 0.24, 0.30], 5);
+   for (let lx = 55; lx <= 275; lx += 16) pushBox(v, ix, lx, 30.8, bz, 0.8, 0.8, 10.6, [1.0, 0.76, 0.36], 6);
+   for (const tx of [105, 225]) {
+    pushBox(v, ix, tx, 44, bz - 5.2, 3.2, 92, 3.2, [0.76, 0.28, 0.22], 3);
+    pushBox(v, ix, tx, 44, bz + 5.2, 3.2, 92, 3.2, [0.76, 0.28, 0.22], 3);
+    pushBox(v, ix, tx, 66, bz, 3.2, 3.2, 12.6, [0.78, 0.30, 0.24], 3);
+    pushBox(v, ix, tx, 86, bz, 3.2, 3.2, 12.6, [0.78, 0.30, 0.24], 3);
+   }
+   pushRope(v, ix, [105, 88, bz - 5.2], [225, 88, bz - 5.2], 42, 0.65, 12, [1.0, 0.78, 0.42], 6);
+   pushRope(v, ix, [105, 88, bz + 5.2], [225, 88, bz + 5.2], 42, 0.65, 12, [1.0, 0.78, 0.42], 6);
   }
+  // Refined Hilltop Stone Citadel Castle with warm window masonry & tapered slate spires
+  pushBox(v, ix, 290, 56, 150, 52, 26, 38, [0.34, 0.30, 0.32], 1);
+  for (const [tx, tz, th] of [[268,134,42],[312,134,42],[268,166,40],[312,166,40],[290,150,60]]) {
+   pushCyl(v, ix, tx, 46, tz, 6.0, 5.2, th, 10, [0.38, 0.34, 0.36], 1);
+   pushCyl(v, ix, tx, 46 + th, tz, 6.4, 0.4, 15, 10, [0.22, 0.24, 0.34], 3);
+   pushDome(v, ix, tx, 46 + th + 15.2, tz, 1.1, 1.1, 1.1, 6, 4, [1.0, 0.80, 0.36], 6);
+  }
+  for (let p = 0; p < 7; p++) {
+   const pz = 180 + p * 82;
+   pushBox(v, ix, 125, 1.5, pz, 130, 2.2, 4.5, [0.28, 0.26, 0.28], 2);
+   for (let k = 0; k < 5; k++) {
+    const yx = 76 + k * 24 + (R() - 0.5) * 4;
+    pushBox(v, ix, yx, 2.6, pz + 9, 5.2, 2.8, 13, [0.92, 0.88, 0.80], 3);
+    pushBox(v, ix, yx, 4.3, pz + 9, 3.2, 1.2, 6.5, [1.0, 0.82, 0.44], 6);
+    pushBox(v, ix, yx, 2.6, pz - 9, 5.2, 2.8, 13, [0.88, 0.84, 0.76], 3);
+    pushBox(v, ix, yx, 4.3, pz - 9, 3.2, 1.2, 6.5, [1.0, 0.82, 0.44], 6);
+   }
+  }
+  for (const [bx, by, bz, r, col] of [[220,165,240,14,[0.96,0.36,0.22]], [165,195,90,11,[0.98,0.72,0.26]], [-95,180,310,13,[0.32,0.68,0.96]], [260,150,480,12,[0.94,0.40,0.52]]]) {
+   pushDome(v, ix, bx, by, bz, r, r * 1.22, r, 12, 8, col, 6);
+   pushBox(v, ix, bx, by - r * 1.45, bz, r * 0.35, r * 0.32, r * 0.35, [0.55, 0.38, 0.22], 2);
+  }
+  water = makeWaterMesh(-80, 680, -680, 1080, 88, 96, 0.0, cityH);
+  const b = new Float32Array(6500 * 4);
+  for (let i = 0, o = 0; i < 6500; i++) {
+   b[o++] = 55 + R() * 340; b[o++] = 0.1; b[o++] = -380 + R() * 1160; b[o++] = R();
+  }
+  bokeh = makeBokehBuffer(b);
+
+ } else if (id === 'S') {
+  for (const [sx, sy, sz, sc] of [[-78, 36, -320, 1.3], [92, 54, -560, 1.6], [-52, 48, -820, 1.4], [64, 66, -1040, 1.8]]) {
+   pushDome(v, ix, sx, sy, sz, 24 * sc, 9 * sc, 22 * sc, 10, 6, [0.42, 0.34, 0.44], 3);
+   pushCyl(v, ix, sx - 6 * sc, sy + 6 * sc, sz, 1.6 * sc, 1.3 * sc, 16 * sc, 8, [0.85, 0.45, 0.26], 3);
+   pushCyl(v, ix, sx + 6 * sc, sy + 6 * sc, sz, 1.6 * sc, 1.3 * sc, 16 * sc, 8, [0.85, 0.45, 0.26], 3);
+   pushBox(v, ix, sx, sy + 22 * sc, sz, 18 * sc, 2.2 * sc, 2.8 * sc, [0.95, 0.56, 0.30], 3);
+   pushDome(v, ix, sx, sy + 14 * sc, sz, 2.2 * sc, 2.2 * sc, 2.2 * sc, 8, 6, [1.0, 0.84, 0.42], 6);
+  }
+  const b = new Float32Array(3500 * 4);
+  for (let i = 0, o = 0; i < 3500; i++) {
+   b[o++] = (R() - 0.5) * 440; b[o++] = 20 + R() * 90; b[o++] = -50 - R() * 1150; b[o++] = R();
+  }
+  bokeh = makeBokehBuffer(b);
+
  } else if (id === 'C') {
-  // Sweeping Pink Wildflower Meadow hillside + distant blue mountain ridge
-  const nx = 68, nz = 68, span = 820;
+  const nx = 116, nz = 116, span = 1160;
   const b0 = v.length / 10;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-   const x = (i / (nx - 1) - 0.5) * span, z = (j / (nz - 1) - 0.5) * span;
-   const y = meadowH(x, z);
+   const x = (i / (nx - 1) - 0.5) * span, z = (j / (nz - 1) - 0.5) * span, y = meadowH(x, z);
    const n = V.norm([meadowH(x - 4, z) - meadowH(x + 4, z), 8, meadowH(x, z - 4) - meadowH(x, z + 4)]);
    v.push(x, y, z, n[0], n[1], n[2], 0.6, 0.5, 0.5, 0);
   }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
    const a = b0 + j * nx + i; ix.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1);
   }
-  // Distant misty blue mountain peaks around perimeter
-  for (let i = 0; i < 28; i++) {
-   const ang = i / 28 * TAU, dist = 560 + R() * 240;
-   pushCone(v, ix, cos(ang) * dist, -30, sin(ang) * dist, 120 + R() * 90, 140 + R() * 110, 9, [0.18, 0.34, 0.58], 4);
+  pushBox(v, ix, 0, -2.2, 60, 22, 0.8, 5.5, [0.58, 0.40, 0.26], 2);
+  pushBox(v, ix, 0, -0.5, 57.5, 22, 0.45, 0.35, [0.52, 0.35, 0.22], 2);
+  pushBox(v, ix, 0, -0.5, 62.5, 22, 0.45, 0.35, [0.52, 0.35, 0.22], 2);
+
+  // 6,500 GPU-Instanced 3D Swaying Pink Cosmos Blossoms & Grass Tufts!
+  {
+   const cm = makeCosmosProto();
+   const inst = new Float32Array(6500 * 8);
+   let n = 0;
+   for (let i = 0; i < 6500; i++) {
+    const fx = (R() - 0.5) * 440, fz = (R() - 0.5) * 480;
+    const fy = meadowH(fx, fz);
+    if (fy < -5.8) continue;
+    inst[n++] = fx; inst[n++] = fy - 0.1; inst[n++] = fz; inst[n++] = 0.90 + R() * 1.25;
+    inst[n++] = R() * TAU; inst[n++] = R() * TAU; inst[n++] = (R() - 0.5) * 0.28; inst[n++] = R();
+   }
+   foliage.push(makeInstancedMesh(cm.v, cm.ix, inst.subarray(0, n)));
   }
-  // 2,600 clustered 3D pink/magenta/gold cosmos wildflowers across the central flight valley!
-  for (let i = 0; i < 2600; i++) {
-   const fx = (R() - 0.5) * 460, fz = (R() - 0.5) * 460;
-   const fy = meadowH(fx, fz);
-   const c = R() < 0.55 ? [0.96, 0.58, 0.74] : R() < 0.85 ? [0.98, 0.82, 0.88] : [0.98, 0.86, 0.34];
-   const sz = 0.75 + R() * 1.15;
-   const b = v.length / 10;
-   v.push(fx - sz, fy + sz * 0.9, fz, 0, 1, 0, c[0], c[1], c[2], 3);
-   v.push(fx + sz, fy + sz * 0.9, fz, 0, 1, 0, c[0], c[1], c[2], 3);
-   v.push(fx, fy + sz * 1.6, fz + sz * 0.8, 0, 1, 0, c[0], c[1], c[2], 3);
-   ix.push(b, b + 1, b + 2);
+  // 360 Sunlit Meadow Pines kept strictly on the outer perimeter ridges (never blocking central flower valley!)
+  {
+   const pn = makeCoastalPineProto();
+   const inst = new Float32Array(360 * 8);
+   let n = 0;
+   for (let i = 0; i < 360; i++) {
+    const ang = R() * TAU, rad = 165 + R() * 240;
+    const tx = cos(ang) * rad, tz = sin(ang) * rad;
+    const ty = meadowH(tx, tz);
+    if (ty < 4.0) continue;
+    inst[n++] = tx; inst[n++] = ty - 0.4; inst[n++] = tz; inst[n++] = 1.6 + R() * 2.4;
+    inst[n++] = R() * TAU; inst[n++] = R() * TAU; inst[n++] = (R() - 0.5) * 0.14; inst[n++] = R();
+   }
+   foliage.push(makeInstancedMesh(pn.v, pn.ix, inst.subarray(0, n)));
   }
+  water = makeWaterMesh(-340, 340, -380, 380, 82, 82, -6.5, meadowH);
+  const b = new Float32Array(3200 * 4);
+  for (let i = 0, o = 0; i < 3200; i++) {
+   const bx = (R() - 0.5) * 440, bz = (R() - 0.5) * 440;
+   b[o++] = bx; b[o++] = meadowH(bx, bz) + 3 + R() * 26; b[o++] = bz; b[o++] = R();
+  }
+  bokeh = makeBokehBuffer(b);
+
  } else if (id === 'I') {
-  // Steam Train Valley: misty pine gorge + towering steel truss viaduct bridge!
-  const nx = 64, nz = 72, sx = 520, sz = 780;
+  const nx = 104, nz = 112, sx = 580, sz = 820;
   const b0 = v.length / 10;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-   const x = (i / (nx - 1) - 0.5) * sx, z = (j / (nz - 1) - 0.5) * sz;
-   const y = trainH(x, z);
+   const x = (i / (nx - 1) - 0.5) * sx, z = (j / (nz - 1) - 0.5) * sz, y = trainH(x, z);
    const n = V.norm([trainH(x - 4, z) - trainH(x + 4, z), 8, trainH(x, z - 4) - trainH(x, z + 4)]);
-   v.push(x, y, z, n[0], n[1], n[2], 0.12, 0.25, 0.14, 0);
+   v.push(x, y, z, n[0], n[1], n[2], 0.14, 0.28, 0.15, 0);
   }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
    const a = b0 + j * nx + i; ix.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1);
   }
-  // Steel railway viaduct deck & tall lattice piers along x = 0, y = 0
-  pushBox(v, ix, 0, -1.2, 0, 6.2, 2.4, 760, [0.22, 0.17, 0.15], 5);
+  pushBox(v, ix, 0, -1.2, 0, 6.8, 2.5, 780, [0.24, 0.19, 0.16], 5);
+  pushBox(v, ix, -3.2, 0.6, 0, 0.35, 1.2, 780, [0.20, 0.16, 0.14], 5);
+  pushBox(v, ix,  3.2, 0.6, 0, 0.35, 1.2, 780, [0.20, 0.16, 0.14], 5);
   for (let z = -340; z <= 340; z += 36) {
-   const h = 48;
-   pushBox(v, ix, -2.6, -2 - h * 0.5, z, 1.3, h, 1.3, [0.20, 0.16, 0.15], 5);
-   pushBox(v, ix,  2.6, -2 - h * 0.5, z, 1.3, h, 1.3, [0.20, 0.16, 0.15], 5);
-   pushBox(v, ix,  0.0, -14, z, 5.6, 0.9, 0.9, [0.22, 0.18, 0.16], 5);
-   pushBox(v, ix,  0.0, -28, z, 6.8, 0.9, 0.9, [0.22, 0.18, 0.16], 5);
+   const h = 50;
+   pushBox(v, ix, -2.7, -2 - h * 0.5, z, 1.8, h, 2.2, [0.30, 0.26, 0.23], 4);
+   pushBox(v, ix,  2.7, -2 - h * 0.5, z, 1.8, h, 2.2, [0.30, 0.26, 0.23], 4);
+   pushBox(v, ix,  0.0, -12, z, 6.2, 1.2, 1.8, [0.26, 0.22, 0.20], 4);
+   pushBox(v, ix,  0.0, -26, z, 7.2, 1.2, 1.8, [0.26, 0.22, 0.20], 4);
   }
-  // 1,600 stylized Ghibli cedar trees covering both slopes of the gorge!
-  for (let i = 0; i < 1600; i++) {
-   const tx = (R() < 0.5 ? -1 : 1) * (14 + R() * 230), tz = (R() - 0.5) * 720;
-   const ty = trainH(tx, tz);
-   const h = 11 + R() * 14, r = 3.2 + R() * 3.0;
-   const g = 0.24 + R() * 0.22;
-   pushCone(v, ix, tx, ty - 1, tz, r, h, 6, [0.06 + R() * 0.06, g, 0.10 + R() * 0.08], 4);
-   pushCone(v, ix, tx, ty + h * 0.35, tz, r * 0.72, h * 0.75, 6, [0.08 + R() * 0.06, g * 1.15, 0.12 + R() * 0.08], 4);
+  {
+   const cd = makeCedarProto();
+   const inst = new Float32Array(2600 * 8);
+   let n = 0;
+   for (let i = 0; i < 2600; i++) {
+    const tx = (R() < 0.5 ? -1 : 1) * (18 + R() * 245), tz = (R() - 0.5) * 740;
+    const ty = trainH(tx, tz);
+    if (ty < -29) continue;
+    inst[n++] = tx; inst[n++] = ty - 0.8; inst[n++] = tz; inst[n++] = 0.95 + R() * 1.45;
+    inst[n++] = R() * TAU; inst[n++] = R() * TAU; inst[n++] = (R() - 0.5) * 0.12; inst[n++] = R();
+   }
+   foliage.push(makeInstancedMesh(cd.v, cd.ix, inst.subarray(0, n)));
   }
+  water = makeWaterMesh(-64, 64, -400, 400, 38, 96, -33.5, trainH);
+  const b = new Float32Array(2400 * 4);
+  for (let i = 0, o = 0; i < 2400; i++) {
+   b[o++] = (R() - 0.5) * 180; b[o++] = -24 + R() * 64; b[o++] = (R() - 0.5) * 620; b[o++] = R();
+  }
+  bokeh = makeBokehBuffer(b);
  }
- return WORLD_MESHES[id] = makeStaticMesh(v, ix);
-}
 
-// Moving Steam Locomotive + 5 Carriages mesh for World I
-let TRAIN_MESH = null;
-function getTrainMesh() {
- if (TRAIN_MESH) return TRAIN_MESH;
- const v = [], ix = [];
- // Black steam locomotive boiler, cab, funnel, headlight & tender
- pushBox(v, ix, 0, 2.3, -4.5, 3.0, 2.8, 10.0, [0.11, 0.12, 0.14], 5); // boiler
- pushBox(v, ix, 0, 3.2,  2.2, 3.3, 4.0, 3.8,  [0.14, 0.14, 0.16], 5); // cab
- pushBox(v, ix, 0, 4.6, -7.8, 1.0, 2.4, 1.0,  [0.09, 0.09, 0.11], 5); // funnel
- pushBox(v, ix, 0, 3.2, -9.6, 1.1, 1.1, 0.4,  [1.0, 0.92, 0.65], 2);  // glowing headlight
- pushBox(v, ix, 0, 2.2,  7.4, 3.0, 2.6, 6.0,  [0.13, 0.13, 0.15], 5); // coal tender
- // 5 warm-lit vintage passenger carriages trailing behind
- for (let c = 0; c < 5; c++) {
-  const cz = 18.5 + c * 15.8;
-  pushBox(v, ix, 0, 2.6, cz, 3.1, 3.3, 14.0, [0.22, 0.14, 0.11], 5);
-  pushBox(v, ix, 0, 4.4, cz, 3.3, 0.6, 14.4, [0.16, 0.16, 0.18], 5);
-  // Warm lit coach windows along both sides
-  pushBox(v, ix, 1.58, 2.8, cz, 0.08, 1.1, 11.4, [0.98, 0.78, 0.42], 2);
-  pushBox(v, ix,-1.58, 2.8, cz, 0.08, 1.1, 11.4, [0.98, 0.78, 0.42], 2);
- }
- return TRAIN_MESH = makeStaticMesh(v, ix);
+ return WORLD_DATA[id] = { mesh: makeStaticMesh(v, ix), foliage, water, bokeh };
 }
 
 // ======================== PROCEDURAL HERO DRAGON KNIGHT ========================
@@ -993,7 +2063,6 @@ function addSphere(G, m, c, r, nU, nV, col, mat) {
  for (let j = 0; j < nV; j++) for (let i = 0; i < nU; i++) { const a = v0 + j*st + i; G.quad(a, a+st, a+st+1, a+1); }
 }
 
-// Real-time Verlet cloth cape
 class CapeSim {
  constructor(nx = 10, ny = 14) {
   this.nx = nx; this.ny = ny; this.n = nx * ny;
@@ -1078,7 +2147,6 @@ function buildDragonKnight(st, t) {
  const C_SCALE=[0.11,0.19,0.25], C_BELLY=[0.66,0.48,0.28], C_HORN=[0.10,0.09,0.12], C_WING=[0.60,0.13,0.09],
        C_STEEL=[0.78,0.82,0.88], C_GOLD=[0.94,0.74,0.28], C_LEATH=[0.22,0.13,0.08], C_EYE=[1.0,0.68,0.14], C_RUNE=[0.42,0.88,1.0];
 
- // 1. Spine (Tail -> Torso -> Neck)
  const N_SP = 24, rings = [];
  for (let i = 0; i < N_SP; i++) {
   const s = i / (N_SP - 1);
@@ -1113,7 +2181,6 @@ function buildDragonKnight(st, t) {
   const sz = R.s < 0.44 ? mix(0.06, 0.16, R.s / 0.44) : mix(0.18, 0.12, (R.s - 0.7) / 0.3);
   addBlade(dGeom, V.mad(R.c, R.up, R.ry * 0.88), V.norm(V.add(V.mul(R.up, 0.85), V.mul(R.fwd, -0.52))), R.side, sz * 0.55, sz * 1.15, C_HORN, 3);
  }
- // Tail spade fin
  {
   const T0 = rings[0], T1 = rings[2], td = V.norm(V.sub(T0.c, T1.c));
   for (const sg of [-1, 1]) {
@@ -1127,7 +2194,6 @@ function buildDragonKnight(st, t) {
   }
  }
 
- // 2. Dragon Head, Horns & Hinged Jaw
  const HR = rings[N_SP - 1];
  const headFwd = V.norm(V.add(HR.fwd, [bank * 0.28, -pitch * 0.18 + breath * 0.08, -0.3]));
  const headRt = V.norm(V.cross(headFwd, [0, 1, 0])), headUp = V.cross(headRt, headFwd);
@@ -1148,7 +2214,6 @@ function buildDragonKnight(st, t) {
   addSphere(dGeom, headM, [s*.135,.065,-.22], [.032,.028,.042], 8, 6, C_EYE, 7);
  }
 
- // 3. Tucked Hind Legs & Saddle
  const torsoR = rings[14], torsoM = M.basis(torsoR.side, torsoR.up, V.mul(torsoR.fwd, -1), torsoR.c);
  for (const s of [-1, 1]) {
   const foot = M.pt(torsoM, [s*0.22,-0.36,1.12]);
@@ -1158,7 +2223,6 @@ function buildDragonKnight(st, t) {
  addSphere(dGeom, torsoM, [0,.24,.04], [.29,.14,.36], 10, 6, C_LEATH, 10);
  addSphere(dGeom, torsoM, [0,.30,-.26], [.16,.12,.09], 8, 6, C_GOLD, 6);
 
- // 4. Articulated Dual-Jointed Wings + Backlit Crimson Membranes
  const f1 = sin(flap), f2 = sin(flap - 0.72), f3 = sin(flap - 1.35);
  for (const s of [-1, 1]) {
   const upAngle = (f1 * 0.56 * amp + 0.14) * (1 - tuck * 0.72) + s * bank * 0.28;
@@ -1207,7 +2271,6 @@ function buildDragonKnight(st, t) {
   emitBay(el, F3, sh, B_hip, 0.18); emitBay(sh, el, sh, wr, 0.08);
  }
 
- // 5. Armored Dragon Knight + Winged Dragoon Helm + Dragon Lance
  const kLean = 0.34 + tuck * 0.32 + boost * 0.18 - pitch * 0.15;
  const knightM = M.mul(torsoM, M.mul(M.tr(0, 0.36, -0.02), M.mul(M.rz(-bank * 0.22), M.mul(M.rx(-kLean), M.ry(-bank * 0.16)))));
  addSphere(dGeom, knightM, [0,.26,0], [.19,.25,.15], 10, 8, C_STEEL, 5);
@@ -1225,7 +2288,6 @@ function buildDragonKnight(st, t) {
  addBlade(dGeom, M.pt(kHeadM,[0,.16,0]), M.dir(kHeadM,[0,.45,.90]), M.dir(kHeadM,[1,0,0]), .14, .24, C_GOLD, 6);
  for (const s of [-1, 1]) addBlade(dGeom, M.pt(kHeadM,[s*.11,.07,-.01]), M.dir(kHeadM,[s*.42,.52,.74]), M.dir(kHeadM,[0,1,0]), .09, .28, C_GOLD, 6);
 
- // Arms, Reins & Dragon Lance
  const haL = M.pt(torsoM, [-.11,.34,-.28]), haR = M.pt(knightM, [.30,.26,-.24]);
  addTube(dGeom, [[M.pt(knightM,[-.21,.42,.02]),.062],[M.pt(knightM,[-.24,.24,-.18]),.052],[haL,.044]], 6, C_STEEL, 5);
  addTube(dGeom, [[M.pt(knightM,[.21,.42,.02]),.062],[M.pt(knightM,[.29,.24,.05]),.052],[haR,.046]], 6, C_STEEL, 5);
@@ -1235,7 +2297,6 @@ function buildDragonKnight(st, t) {
  const lDir = V.norm(M.dir(knightM, [0.04, 0.16 - boost * 0.16 + breath * 0.18, -1.0]));
  addTube(dGeom, [[V.mad(haR,lDir,-.68),.026],[haR,.024],[V.mad(haR,lDir,.22),.072],[V.mad(haR,lDir,.34),.038],[V.mad(haR,lDir,1.35),.022],[V.mad(haR,lDir,2.05),.005]], 7, C_STEEL, 5);
  addBlade(dGeom, V.mad(haR, lDir, 1.35), lDir, [0, 1, 0], 0.10, 0.72, boost > 0.2 ? C_RUNE : C_GOLD, boost > 0.2 ? 7 : 6);
- // Fluttering lance pennant
  {
   const p0 = V.mad(haR, lDir, 1.18), p1 = V.mad(haR, lDir, 1.34);
   const fl = sin(t * 20) * 0.08, fl2 = cos(t * 27) * 0.11;
@@ -1247,7 +2308,6 @@ function buildDragonKnight(st, t) {
   dGeom.quad(a, b, c, d); dGeom.smoothNormals(v0, i0);
  }
 
- // 6. Real-Time Verlet Crimson Cape
  cape.step(M.pt(knightM, [-0.21, 0.45, 0.08]), M.pt(knightM, [0.21, 0.45, 0.08]), st, t);
  cape.emit(dGeom);
  dGeom.upload();
@@ -1265,7 +2325,6 @@ gl.bindVertexArray(null);
 
 const trails = [[], []], fireParts = [], steamParts = [];
 const fireLight = { on: 0, p: [0,0,0], c: [0,0,0] };
-
 function fxPush(p, c, u) {
  if (fxNV >= 7000) return;
  const o = fxNV++ * 9;
@@ -1316,44 +2375,73 @@ function wingWhoosh() {
  o.connect(g); g.connect(sfx.master); o.start(now); o.stop(now + 0.30);
 }
 
-// ======================== GAME STATE & 4 PLAYABLE WORLDS ========================
+// ======================== 5 WORLDS + KANAWORKS LIVE VISUAL STUDIO STATE ========================
 const WORLDS = {
- E: { idx: 0, name: '夜景海港城', baseSpd: 34, maxSpd: 86,
-      sun: V.norm([0.46, 0.34, -0.82]), sunC: [1.85, 2.05, 2.65], sky: [0.22, 0.30, 0.62], hor: [0.58, 0.38, 0.36], gnd: [0.68, 0.42, 0.20],
-      l2: V.norm([-0.6, 0.45, 0.65]), l2C: [0.85, 1.05, 1.65], l3: [0.1, -0.95, 0.1], l3C: [1.45, 0.78, 0.32], fogC: [0.24, 0.16, 0.22], fogD: 0.00055, bloom: 0.28 },
- S: { idx: 1, name: '日落雲海', baseSpd: 36, maxSpd: 92,
-      sun: V.norm([-0.22, 0.16, -0.96]), sunC: [3.4, 1.75, 0.62], sky: [0.26, 0.24, 0.60], hor: [0.95, 0.48, 0.32], gnd: [0.36, 0.22, 0.36],
-      l2: V.norm([0.6, 0.3, 0.6]), l2C: [0.40, 0.34, 0.72], l3: [0, -1, 0], l3C: [0.62, 0.34, 0.26], fogC: [0.82, 0.44, 0.32], fogD: 0.0004, bloom: 0.32 },
- C: { idx: 2, name: '粉色花海', baseSpd: 30, maxSpd: 76,
-      sun: V.norm([0.38, 0.58, -0.72]), sunC: [3.5, 3.1, 2.5], sky: [0.44, 0.64, 0.94], hor: [0.78, 0.78, 0.84], gnd: [0.48, 0.34, 0.36],
-      l2: V.norm([-0.5, 0.4, 0.7]), l2C: [0.75, 0.68, 0.66], l3: [0, -1, 0], l3C: [0.55, 0.36, 0.42], fogC: [0.72, 0.78, 0.86], fogD: 0.0014, bloom: 0.20 },
- I: { idx: 3, name: '蒸汽火車峽谷', baseSpd: 26, maxSpd: 68,
-      sun: V.norm([0.36, 0.80, -0.46]), sunC: [3.2, 2.9, 2.4], sky: [0.42, 0.62, 0.86], hor: [0.68, 0.80, 0.86], gnd: [0.24, 0.38, 0.32],
-      l2: V.norm([-0.5, 0.4, 0.7]), l2C: [0.48, 0.58, 0.68], l3: [0.1, -0.9, 0.1], l3C: [0.42, 0.54, 0.46], fogC: [0.62, 0.76, 0.82], fogD: 0.0016, bloom: 0.22 }
+ W: { idx: 0, name: '夏日鳥居海灣 · Summer Torii Bay', baseSpd: 26, maxSpd: 72,
+      sunAz: 0.42, sunElDeg: 34, sunC: [3.4, 3.05, 2.50], sky: [0.16, 0.50, 0.92], hor: [0.64, 0.84, 0.96], gnd: [0.12, 0.48, 0.54],
+      l2: V.norm([-0.55, 0.42, 0.72]), l2C: [0.62, 0.86, 1.05], l3: [0, -1, 0], l3C: [0.28, 0.78, 0.84], fogC: [0.58, 0.80, 0.94], fogD: 0.00085, bloom: 0.19 },
+ E: { idx: 1, name: '夜景海港城 · Night Harbour', baseSpd: 34, maxSpd: 86,
+      sunAz: 0.52, sunElDeg: 20, sunC: [1.90, 2.10, 2.75], sky: [0.22, 0.30, 0.62], hor: [0.58, 0.38, 0.36], gnd: [0.68, 0.42, 0.20],
+      l2: V.norm([-0.6, 0.45, 0.65]), l2C: [0.85, 1.05, 1.65], l3: [0.1, -0.95, 0.1], l3C: [1.45, 0.78, 0.32], fogC: [0.24, 0.16, 0.22], fogD: 0.00050, bloom: 0.24 },
+ S: { idx: 2, name: '日落雲海 · Sunset Cloud Sea', baseSpd: 36, maxSpd: 92,
+      sunAz: -0.22, sunElDeg: 10, sunC: [3.4, 1.75, 0.62], sky: [0.26, 0.24, 0.60], hor: [0.95, 0.48, 0.32], gnd: [0.36, 0.22, 0.36],
+      l2: V.norm([0.6, 0.3, 0.6]), l2C: [0.40, 0.34, 0.72], l3: [0, -1, 0], l3C: [0.62, 0.34, 0.26], fogC: [0.82, 0.44, 0.32], fogD: 0.00040, bloom: 0.28 },
+ C: { idx: 3, name: '粉色花海 · Wildflower Meadow', baseSpd: 28, maxSpd: 74,
+      sunAz: 0.46, sunElDeg: 36, sunC: [3.5, 3.1, 2.5], sky: [0.34, 0.60, 0.96], hor: [0.78, 0.84, 0.94], gnd: [0.50, 0.34, 0.40],
+      l2: V.norm([-0.5, 0.4, 0.7]), l2C: [0.75, 0.68, 0.66], l3: [0, -1, 0], l3C: [0.58, 0.38, 0.46], fogC: [0.70, 0.80, 0.92], fogD: 0.00095, bloom: 0.18 },
+ I: { idx: 4, name: '蒸汽火車峽谷 · Steam Train Valley', baseSpd: 26, maxSpd: 68,
+      sunAz: 0.56, sunElDeg: 48, sunC: [3.2, 2.9, 2.4], sky: [0.34, 0.58, 0.88], hor: [0.66, 0.80, 0.88], gnd: [0.22, 0.40, 0.34],
+      l2: V.norm([-0.5, 0.4, 0.7]), l2C: [0.48, 0.58, 0.68], l3: [0.1, -0.9, 0.1], l3C: [0.42, 0.56, 0.48], fogC: [0.60, 0.76, 0.86], fogD: 0.00110, bloom: 0.18 }
+};
+
+const fx = {
+ water: true,
+ bokeh: true,
+ clouds: true,
+ komorebi: true,
+ post: true,
+ sunEl: 34,
+ haze: 1.0,
+ clarity: 1.0,
+ bokehStr: 1.0,
+ dof: 0.32,
+ isAfter: true
 };
 
 const keys = {};
 const mouse = { down: false, lx: 0, ly: 0, steerX: 0, steerY: 0, breath: false, boost: false };
 const st = {
- worldId: 'E', hud: true, t: 0, trainZ: 180,
- pos: [44, 72, 640], vel: [0, 0, -34], yaw: 0.04, pitch: -0.07, roll: 0,
- bankSmooth: 0, pitchSmooth: 0, speed: 34, boost: 0, breath: 0, tuck: 0,
- flapPhase: 0, flapAmp: 0.72, flapImpulse: 0, ringBoost: 0, score: 0, rings: [],
- fps: 60, fence: null, frameStart: 0, resScale: 1.0, slowFrames: 0
+ worldId: 'W', hud: true, studioOpen: false, t: 0, trainZ: 180, ferryX: 38,
+ pos: [2, 13.8, 128], vel: [0, 0, -26], yaw: -0.06, pitch: -0.04, roll: 0,
+ bankSmooth: 0, pitchSmooth: 0, speed: 26, boost: 0, breath: 0, tuck: 0,
+ flapPhase: 0, flapAmp: 0.68, flapImpulse: 0, ringBoost: 0, score: 0, rings: [],
+ fps: 60, gpuMs: 16.6, fence: null, frameStart: 0, resScale: 1.0, slowFrames: 0
 };
+
+function getSunVec(w) {
+ const el = (st.worldId === 'W' ? fx.sunEl : w.sunElDeg) * PI / 180;
+ const ce = cos(el), se = sin(el);
+ return V.norm([sin(w.sunAz) * ce, se, -cos(w.sunAz) * ce]);
+}
 
 function makeRings(id) {
  const list = [];
  let pts;
- if (id === 'E') {
-  pts = [[38,68,520],[52,58,400],[76,46,280],[50,42,160],[18,52,40],[-32,68,-70],[-65,74,-180],[12,62,-280],[82,50,-140],[98,42,40]];
+ if (id === 'W') {
+  pts = [
+   [1, 14, 62], [-18, 20, 12], [-22, 23, -48], [28, 28, -94],
+   [94, 34, -84], [142, 42, -32], [116, 26, 36], [56, 22, 74],
+   [-46, 28, 52], [-108, 32, -30]
+  ];
+ } else if (id === 'E') {
+  pts = [[38,68,520],[52,58,400],[76,46,280],[50,42,160],[18,52,40],[-32,68,-70],[110,56,-140],[170,50,-140],[98,42,40]];
  } else if (id === 'S') {
   pts = [[0,62,-120],[-38,68,-230],[-72,56,-350],[-28,44,-470],[35,54,-590],[82,70,-710],[40,78,-830],[-25,58,-950],[-65,48,-1070],[0,64,-1190]];
  } else if (id === 'C') {
   pts = [];
   for (let i = 0; i < 10; i++) {
    const rx = sin(i * 0.65) * 95, rz = 160 - i * 44;
-   pts.push([rx, meadowH(rx, rz) + 12, rz]);
+   pts.push([rx, max(meadowH(rx, rz), -6) + 13, rz]);
   }
  } else {
   pts = [[-16,14,100],[-12,16,30],[16,18,-40],[18,14,-110],[-14,15,-180],[-22,12,-250],[12,20,-310],[0,16,-20]];
@@ -1366,7 +2454,34 @@ let bannerT = 0;
 function showBanner(text) {
  const el = document.getElementById('banner');
  el.textContent = text; el.classList.add('show');
- clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 1800);
+ clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function syncStudioUI() {
+ document.getElementById('fxWater').checked = fx.water;
+ document.getElementById('fxBokeh').checked = fx.bokeh;
+ document.getElementById('fxClouds').checked = fx.clouds;
+ document.getElementById('fxKomorebi').checked = fx.komorebi;
+ document.getElementById('fxPost').checked = fx.post;
+ document.getElementById('slSun').value = fx.sunEl; document.getElementById('valSun').textContent = fx.sunEl + '°';
+ document.getElementById('slHaze').value = fx.haze; document.getElementById('valHaze').textContent = fx.haze.toFixed(2);
+ document.getElementById('slClarity').value = fx.clarity; document.getElementById('valClarity').textContent = fx.clarity.toFixed(2);
+ document.getElementById('slBokeh').value = fx.bokehStr; document.getElementById('valBokeh').textContent = fx.bokehStr.toFixed(2);
+ document.getElementById('slDof').value = fx.dof; document.getElementById('valDof').textContent = fx.dof.toFixed(2);
+ const allOn = fx.water && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
+ fx.isAfter = allOn;
+ const bComp = document.getElementById('bCompare');
+ bComp.textContent = allOn ? '✨ After 電影畫質' : '⬜ Before 原版背景';
+ bComp.className = 'btn ' + (allOn ? 'compare-after' : 'compare-before');
+ document.getElementById('btnAfter').className = allOn ? 'active-after' : '';
+ document.getElementById('btnBefore').className = !allOn ? 'active-before' : '';
+}
+
+function setCompareMode(after) {
+ fx.water = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
+ fx.isAfter = after;
+ syncStudioUI();
+ showBanner(after ? '✨ After：KanaWorks 電影級光影全開' : '⬜ Before：未調校原版「青い床」背景');
 }
 
 function spawnWorld(id) {
@@ -1376,35 +2491,38 @@ function spawnWorld(id) {
  st.bankSmooth = 0; st.pitchSmooth = 0; st.speed = w.baseSpd;
  trails[0].length = 0; trails[1].length = 0; fireParts.length = 0; steamParts.length = 0;
  cape.ready = false;
- if (id === 'E') { st.pos = [44, 72, 640]; st.yaw = 0.04; st.pitch = -0.07; }
+ if (id === 'W') { st.pos = [2, 13.8, 128]; st.yaw = -0.06; st.pitch = -0.04; st.ferryX = 36; }
+ else if (id === 'E') { st.pos = [44, 72, 640]; st.yaw = 0.04; st.pitch = -0.07; }
  else if (id === 'S') { st.pos = [0, 68, 20]; st.yaw = 0; st.pitch = -0.04; }
- else if (id === 'C') { const y = meadowH(0, 220) + 16; st.pos = [0, y, 220]; st.yaw = 0; st.pitch = -0.05; }
- else { st.trainZ = 160; st.pos = [-18, 16, 175]; st.yaw = 0.14; st.pitch = -0.05; }
+ else if (id === 'C') { const y = max(meadowH(0, 150), -5) + 18; st.pos = [0, y, 150]; st.yaw = 0; st.pitch = -0.08; }
+ else { st.trainZ = 148; st.pos = [-15, 13, 158]; st.yaw = 0.16; st.pitch = -0.05; }
  st.rings = makeRings(id);
  document.querySelectorAll('#worlds button').forEach(b => b.classList.toggle('on', b.dataset.w === id));
  showBanner('🐉 ' + w.name);
 }
 
-// ======================== RENDER TARGETS & RESIZE ========================
-let W = 1280, H = 720, rtScene, rtB0, rtB1, rtU0;
+// ======================== RENDER TARGETS (WITH PLANAR REFLECTION & READABLE DEPTH) ========================
+let W = 1280, H = 720, rtScene, rtRefl, rtB0, rtB1, rtU0;
 function resize() {
  const dpr = min(window.devicePixelRatio || 1, 1.5) * st.resScale;
  W = max(320, Math.round(cv.clientWidth * dpr / 2) * 2);
  H = max(180, Math.round(cv.clientHeight * dpr / 2) * 2);
  cv.width = W; cv.height = H;
+ const rw = max(240, W >> 1), rh = max(135, H >> 1);
  if (!rtScene) {
-  rtScene = new RT(W, H, true);
-  rtB0 = new RT(W >> 1, H >> 1, false);
-  rtB1 = new RT(W >> 2, H >> 2, false);
-  rtU0 = new RT(W >> 1, H >> 1, false);
+  rtScene = new RT(W, H, 2); // readable DEPTH_COMPONENT24 texture for DoF!
+  rtRefl  = new RT(rw, rh, 1); // half-res HDR planar reflection buffer!
+  rtB0 = new RT(rw, rh, 0);
+  rtB1 = new RT(max(120, W >> 2), max(68, H >> 2), 0);
+  rtU0 = new RT(rw, rh, 0);
  } else {
   rtScene.alloc(W, H);
-  rtB0.alloc(max(160, W >> 1), max(90, H >> 1));
-  rtB1.alloc(max(80, W >> 2), max(45, H >> 2));
-  rtU0.alloc(max(160, W >> 1), max(90, H >> 1));
+  rtRefl.alloc(rw, rh);
+  rtB0.alloc(rw, rh);
+  rtB1.alloc(max(120, W >> 2), max(68, H >> 2));
+  rtU0.alloc(rw, rh);
  }
 }
-// Detect software renderer to start smoothly
 try {
  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
  const ren = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : String(gl.getParameter(gl.RENDERER) || '');
@@ -1413,7 +2531,7 @@ try {
 resize();
 addEventListener('resize', resize);
 
-// ======================== FLIGHT PHYSICS & RENDER LOOP ========================
+// ======================== FLIGHT PHYSICS & ANIMATION ========================
 function step(dt) {
  const w = WORLDS[st.worldId];
  st.t += dt;
@@ -1436,7 +2554,7 @@ function step(dt) {
  if (abs(pitchIn) < 0.05) st.pitch *= Math.pow(0.72, dt);
  st.roll = mix(st.roll, st.bankSmooth * 0.78, 1 - exp(-dt * 7.0));
 
- const diveAccel = -sin(st.pitch) * 28.0;
+ const diveAccel = -sin(st.pitch) * 26.0;
  const targetSpd = clamp(w.baseSpd + st.boost * (w.maxSpd - w.baseSpd) * 0.88 + st.ringBoost * 16 + diveAccel * 0.5, w.baseSpd * 0.52, w.maxSpd);
  st.speed = mix(st.speed, targetSpd, 1 - exp(-dt * 2.6));
 
@@ -1445,8 +2563,15 @@ function step(dt) {
  st.vel = [fwd[0] * st.speed, fwd[1] * st.speed + st.flapImpulse * 14, fwd[2] * st.speed];
  st.pos[0] += st.vel[0] * dt; st.pos[1] += st.vel[1] * dt; st.pos[2] += st.vel[2] * dt;
 
- // Terrain collision & scenic wrap
- if (st.worldId === 'E') {
+ // World boundaries & dynamic vehicles (Coastal Ferry / Steam Train)
+ if (st.worldId === 'W') {
+  st.ferryX += 8.2 * dt; if (st.ferryX > 220) st.ferryX = -165;
+  st.pos[0] = clamp(st.pos[0], -360, 360);
+  st.pos[2] = clamp(st.pos[2], -360, 210);
+  const g = max(bayH(st.pos[0], st.pos[2]) + 5.5, 4.8);
+  if (st.pos[1] < g) { st.pos[1] = g; if (st.pitch < 0) st.pitch *= 0.5; }
+  st.pos[1] = min(st.pos[1], 195);
+ } else if (st.worldId === 'E') {
   const g = max(cityH(st.pos[0], st.pos[2]) + 9, 6);
   if (st.pos[1] < g) { st.pos[1] = g; if (st.pitch < 0) st.pitch *= 0.5; }
   st.pos[1] = min(st.pos[1], 320);
@@ -1455,29 +2580,26 @@ function step(dt) {
  } else if (st.worldId === 'S') {
   st.pos[1] = clamp(st.pos[1], -120, 220);
  } else if (st.worldId === 'C') {
-  st.pos[0] = clamp(st.pos[0], -360, 360); st.pos[2] = clamp(st.pos[2], -360, 360);
-  const g = meadowH(st.pos[0], st.pos[2]) + 4.2;
+  st.pos[0] = clamp(st.pos[0], -420, 420); st.pos[2] = clamp(st.pos[2], -420, 420);
+  const g = max(meadowH(st.pos[0], st.pos[2]), -6.5) + 4.5;
   if (st.pos[1] < g) { st.pos[1] = g; if (st.pitch < 0) st.pitch *= 0.5; }
-  st.pos[1] = min(st.pos[1], g + 160);
+  st.pos[1] = min(st.pos[1], g + 165);
  } else if (st.worldId === 'I') {
   st.trainZ -= 24 * dt; if (st.trainZ < -320) st.trainZ = 300;
-  st.pos[0] = clamp(st.pos[0], -210, 210); st.pos[2] = clamp(st.pos[2], -340, 340);
+  st.pos[0] = clamp(st.pos[0], -220, 220); st.pos[2] = clamp(st.pos[2], -340, 340);
   const g = max(trainH(st.pos[0], st.pos[2]) + 5.5, -28);
   if (st.pos[1] < g) { st.pos[1] = g; if (st.pitch < 0) st.pitch *= 0.5; }
-  st.pos[1] = min(st.pos[1], 140);
-  // Emit locomotive billowing steam
+  st.pos[1] = min(st.pos[1], 145);
   if (steamParts.length < 90 && Math.random() < 0.75) {
-   steamParts.push({ p: [0 + (Math.random() - 0.5) * 0.8, 5.8, st.trainZ - 7.8], v: [(Math.random() - 0.5) * 2.5, 5.5 + Math.random() * 3.5, 8 + Math.random() * 4], age: 0, life: 2.2 + Math.random() * 1.4, size: 1.4 + Math.random() });
+   steamParts.push({ p: [(Math.random() - 0.5) * 0.8, 5.8, st.trainZ - 7.8], v: [(Math.random() - 0.5) * 2.5, 5.5 + Math.random() * 3.5, 8 + Math.random() * 4], age: 0, life: 2.2 + Math.random() * 1.4, size: 1.4 + Math.random() });
   }
  }
 
- // Wingbeat kinematics
  const diving = clamp(-st.pitch * 1.15 + st.boost * 0.72, 0, 1);
  st.tuck = mix(st.tuck, diving, 1 - exp(-dt * 4.5));
  st.flapPhase += dt * (4.2 + clamp(st.pitch, 0, 1) * 3.4 + st.flapImpulse * 6.0 + st.boost * 1.4);
  st.flapAmp = mix(st.flapAmp, clamp(0.42 + clamp(st.pitch, 0, 1) * 0.45 + st.flapImpulse * 0.55 - diving * 0.35, 0.14, 1.1), 1 - exp(-dt * 5));
 
- // Sky Rings check + Dragon Breath ignition!
  for (const rg of st.rings) {
   if (rg.hit) { rg.fade = max(0, rg.fade - dt * 1.8); continue; }
   const d = V.len(V.sub(st.pos, rg.p));
@@ -1488,7 +2610,6 @@ function step(dt) {
   }
  }
 
- // SFX modulation
  if (sfx && sfx.ctx.state === 'running') {
   const sn = clamp(st.speed / w.maxSpd, 0, 1.2), on = sfxOn ? 1 : 0;
   sfx.wf.frequency.setTargetAtTime(220 + sn * 680 + st.boost * 240, sfx.ctx.currentTime, 0.08);
@@ -1497,7 +2618,6 @@ function step(dt) {
   sfx.fg.gain.setTargetAtTime(on * st.breath * 0.42, sfx.ctx.currentTime, 0.05);
  }
 
- // Advance steam particles
  for (let i = steamParts.length - 1; i >= 0; i--) {
   const p = steamParts[i]; p.age += dt;
   if (p.age >= p.life) { steamParts.splice(i, 1); continue; }
@@ -1506,8 +2626,76 @@ function step(dt) {
  }
 }
 
+// ======================== MULTI-PASS SCENE RENDERER (PLANAR REFLECTION + HDR SCENE + BOKEH + DOF + BLOOM) ========================
+function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, isRefl, clipY, waterY) {
+ const ferryPos = [st.ferryX, 0.0, -56.0];
+ const haze = fx.clouds ? fx.haze : 0.35;
+
+ // 1. Sky / Volumetric Clouds
+ gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+ fsq(pSky, {
+  uCamM: camW, uEye: camPos, uSun: sun, uSunC: sunC, uF: F, uAsp: asp, uT: st.t,
+  uReflY: isRefl ? waterY : -9999.0, uFxClouds: fx.clouds ? 1.0 : 0.0, uHaze: haze, uWorld: w.idx
+ });
+
+ // 2. World 3D Geometry + Dynamic Vehicles (Coastal Ferry / Rowboats / Steam Train)
+ gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
+ const worldUni = {
+  uVP: vpPass, uM: M.id(), uEye: camPos, uSun: sun, uSunC: sunC,
+  uSky: w.sky, uHor: w.hor, uGnd: w.gnd, uFogC: fogC, uFogD: w.fogD, uT: st.t,
+  uClipY: clipY, uIsRefl: isRefl ? 1.0 : 0.0, uFxKomorebi: fx.komorebi ? 1.0 : 0.0,
+  uFxWater: fx.water ? 1.0 : 0.0, uHaze: haze, uWorld: w.idx
+ };
+ if (wd.mesh && wd.mesh.count > 0) {
+  pWorld.use(worldUni);
+  gl.bindVertexArray(wd.mesh.vao); gl.drawElements(gl.TRIANGLES, wd.mesh.count, gl.UNSIGNED_INT, 0);
+ }
+ if (st.worldId === 'W') {
+  // Animated White-and-Blue Coastal Ferry gliding across the bay!
+  const fm = getFerryMesh();
+  const ferryBob = sin(st.t * 1.4) * 0.14;
+  pWorld.use({ ...worldUni, uM: M.mul(M.tr(ferryPos[0], ferryBob, ferryPos[2]), M.rx(sin(st.t * 1.1) * 0.02)) });
+  gl.bindVertexArray(fm.vao); gl.drawElements(gl.TRIANGLES, fm.count, gl.UNSIGNED_INT, 0);
+  // Gently bobbing Wooden Rowboat moored beside the wooden pier!
+  const rm = getRowboatMesh();
+  pWorld.use({ ...worldUni, uM: M.mul(M.tr(-11.5, 0.10 + sin(st.t * 1.8) * 0.12, 92.0), M.mul(M.ry(0.28 + sin(st.t * 0.7) * 0.05), M.rz(sin(st.t * 1.5) * 0.05))) });
+  gl.bindVertexArray(rm.vao); gl.drawElements(gl.TRIANGLES, rm.count, gl.UNSIGNED_INT, 0);
+ } else if (st.worldId === 'I') {
+  const tm = getTrainMesh();
+  pWorld.use({ ...worldUni, uM: M.tr(0, 0, st.trainZ) });
+  gl.bindVertexArray(tm.vao); gl.drawElements(gl.TRIANGLES, tm.count, gl.UNSIGNED_INT, 0);
+ }
+
+ // 3. GPU-Instanced Organic Swaying Foliage (Sunflowers, Coastal Pines, Pink Cosmos, Layered Cedars)
+ if (wd.foliage.length > 0) {
+  pFoliage.use({
+   uVP: vpPass, uEye: camPos, uSun: sun, uSunC: sunC, uSky: w.sky, uHor: w.hor, uGnd: w.gnd,
+   uFogC: fogC, uFogD: w.fogD, uT: st.t, uClipY: clipY, uIsRefl: isRefl ? 1.0 : 0.0,
+   uHaze: haze, uWindOn: fx.komorebi ? 1.0 : 0.0
+  });
+  for (const batch of wd.foliage) {
+   if (batch.instCount <= 0) continue;
+   gl.bindVertexArray(batch.vao);
+   gl.drawElementsInstanced(gl.TRIANGLES, batch.idxCount, gl.UNSIGNED_INT, 0, batch.instCount);
+  }
+ }
+
+ // 4. Hero Dragon Knight (reflected cleanly in water when isRefl is true!)
+ pDragon.use({
+  uVP: vpPass, uM: dragonM, uEyeO: camPos, uSun: sun, uSunC: sunC, uSky: w.sky, uHor: w.hor, uGnd: w.gnd,
+  uL2: w.l2, uL2C: w.l2C, uL3: w.l3, uL3C: w.l3C,
+  uPt: fireLight.on > 0.02 ? [...fireLight.p, 3.0] : [0,0,0,0],
+  uPtC: fireLight.on > 0.02 ? fireLight.c : [0,0,0],
+  uT: st.t, uBreath: st.breath, uBoost: st.boost,
+  uClipY: clipY, uIsRefl: isRefl ? 1.0 : 0.0
+ });
+ gl.bindVertexArray(dGeom.vao);
+ gl.drawElements(gl.TRIANGLES, dGeom.ni, gl.UNSIGNED_INT, 0);
+}
+
 function render(dt) {
  const w = WORLDS[st.worldId];
+ const wd = getWorldData(st.worldId);
  const asp = W / H;
  const R_drag = M.mul(M.ry(-st.yaw), M.mul(M.rx(st.pitch), M.rz(-st.roll)));
  const dragonM = M.mul(M.tr(...st.pos), R_drag);
@@ -1519,6 +2707,12 @@ function render(dt) {
  const F = mix(1.42, 1.10, clamp(st.boost * 0.75 + max(0, -st.pitch) * 0.45, 0, 1));
  const camW = [...camR.slice(0, 12), camPos[0], camPos[1], camPos[2], 1];
  const vp = M.mul(M.persp(F, asp, 0.15, 6000), M.invRigid(camW));
+
+ // Compute dynamic solar warmth as user drags Sun Elevation slider!
+ const sun = getSunVec(w);
+ const lowSun = st.worldId === 'W' ? sstep(0.45, 0.14, sun[1]) : 0;
+ const sunC = st.worldId === 'W' ? V.mix(w.sunC, [4.2, 2.0, 0.95], lowSun) : w.sunC;
+ const fogC = st.worldId === 'W' ? V.mix(w.fogC, [1.05, 0.64, 0.46], lowSun) : w.fogC;
 
  // Rebuild Dragon Knight mesh & update world VFX
  buildDragonKnight(st, st.t);
@@ -1545,36 +2739,47 @@ function render(dt) {
   f.v[0]*=0.96; f.v[1]*=0.96; f.v[2]*=0.96;
  }
 
- // 1. Sky / Volumetric Clouds into HDR scene RT
- rtScene.bind([0, 0, 0, 1]);
- gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
- fsq(pSky, { uCamM: camW, uEye: camPos, uSun: w.sun, uSunC: w.sunC, uF: F, uAsp: asp, uT: st.t, uWorld: w.idx });
-
- // 2. World 3D Geometry (City / Meadow / Steam Train Valley)
- gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
- if (st.worldId !== 'S') {
-  const wm = buildWorldMesh(st.worldId);
-  pWorld.use({ uVP: vp, uM: M.id(), uEye: camPos, uSun: w.sun, uSunC: w.sunC, uSky: w.sky, uHor: w.hor, uGnd: w.gnd, uFogC: w.fogC, uFogD: w.fogD, uT: st.t, uWorld: w.idx });
-  gl.bindVertexArray(wm.vao); gl.drawElements(gl.TRIANGLES, wm.count, gl.UNSIGNED_INT, 0);
-  if (st.worldId === 'I') {
-   const tm = getTrainMesh();
-   pWorld.set('uM', M.tr(0, 0, st.trainZ));
-   gl.bindVertexArray(tm.vao); gl.drawElements(gl.TRIANGLES, tm.count, gl.UNSIGNED_INT, 0);
-  }
+ // ---- PASS 0: REAL-TIME PLANAR WATER REFLECTION PASS ----
+ if (wd.water && fx.water) {
+  const wy = wd.water.waterY;
+  const vpRefl = M.mul(vp, M.reflY(wy));
+  rtRefl.bind([0, 0, 0, 1]);
+  drawScenePass(vpRefl, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, true, wy - 0.35, wy);
  }
 
- // 3. Hero Dragon Knight
- pDragon.use({
-  uVP: vp, uM: dragonM, uEyeO: camPos, uSun: w.sun, uSunC: w.sunC, uSky: w.sky, uHor: w.hor, uGnd: w.gnd,
-  uL2: w.l2, uL2C: w.l2C, uL3: w.l3, uL3C: w.l3C,
-  uPt: fireLight.on > 0.02 ? [...fireLight.p, 3.0] : [0,0,0,0],
-  uPtC: fireLight.on > 0.02 ? fireLight.c : [0,0,0],
-  uT: st.t, uBreath: st.breath, uBoost: st.boost
- });
- gl.bindVertexArray(dGeom.vao);
- gl.drawElements(gl.TRIANGLES, dGeom.ni, gl.UNSIGNED_INT, 0);
+ // ---- PASS 1: MAIN HDR SCENE PASS (WITH READABLE DEPTH TEXTURE) ----
+ rtScene.bind([0, 0, 0, 1]);
+ drawScenePass(vp, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, false, -9999.0, 0.0);
 
- // 4. Additive World VFX (Wingtip Trails, Dragon Fire Breath, Sky Rings, Train Steam)
+ // 1b. Optical Depth-Graded Water Mesh (Beer-Lambert Turquoise Shallows + Caustics + Planar Reflection + Ferry Wake!)
+ if (wd.water) {
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  pWater.use({
+   uVP: vp, uRefl: rtRefl.tex, uEye: camPos, uSun: sun, uSunC: sunC,
+   uSky: w.sky, uHor: w.hor, uFogC: fogC, uFerryPos: [st.ferryX, 0.0, -56.0],
+   uRes: [W, H], uT: st.t, uFogD: w.fogD, uFxWater: fx.water ? 1.0 : 0.0,
+   uClarity: fx.clarity, uHaze: fx.clouds ? fx.haze : 0.35, uWaterY: wd.water.waterY, uWorld: w.idx
+  });
+  gl.bindVertexArray(wd.water.vao);
+  gl.drawElements(gl.TRIANGLES, wd.water.count, gl.UNSIGNED_INT, 0);
+ }
+
+ // 1c. 9,000 GPU-Instanced Sea-Surface Bokeh Glints (KanaWorks Secret #2: 玉ボケ!)
+ const camRt = [camW[0], camW[1], camW[2]], camUp = [camW[4], camW[5], camW[6]];
+ if (wd.bokeh && fx.bokeh && fx.bokehStr > 0.01) {
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(false);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  pBokeh.use({
+   uVP: vp, uEye: camPos, uCamRt: camRt, uCamUp: camUp, uSun: sun, uSunC: sunC,
+   uT: st.t, uBokehStr: fx.bokehStr, uDof: fx.post ? fx.dof : 0.2,
+   uWaterY: wd.water ? wd.water.waterY : 0.0, uWorld: w.idx
+  });
+  gl.bindVertexArray(wd.bokeh.vao);
+  gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, wd.bokeh.count);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+ }
+
+ // 1d. Additive World VFX (Wingtip Trails, Dragon Fire Breath, Sky Rings, Train Steam)
  fxNV = 0;
  const spdK = clamp((st.speed / w.baseSpd - 0.55) * 0.75 + st.boost * 0.9, 0.14, 1.3);
  for (let s = 0; s < 2; s++) {
@@ -1588,7 +2793,6 @@ function render(dt) {
    fxQuad(V.mad(a,side,-w0), V.mad(a,side,w0), V.mad(b,side,w1), V.mad(b,side,-w1), [...col,a0],[...col,a0],[...col,a1],[...col,a1], [u0,0],[u0,1],[u1,1],[u1,0]);
   }
  }
- const camRt = [camW[0], camW[1], camW[2]], camUp = [camW[4], camW[5], camW[6]];
  for (const f of fireParts) {
   const u = f.age / f.life, r = f.size * (0.65 + u * 3.4);
   const col = u < 0.25 ? V.mix([7.5,5.4,2.2],[5.8,1.9,0.25],u/.25) : u < 0.65 ? V.mix([5.8,1.9,0.25],[2.6,0.35,0.05],(u-.25)/.4) : V.mix([2.6,0.35,0.05],[0.45,0.06,0.02],(u-.65)/.35);
@@ -1598,7 +2802,7 @@ function render(dt) {
  }
  for (const s of steamParts) {
   const u = s.age / s.life, r = s.size * (0.9 + u * 3.6);
-  const al = -(1 - u) * 0.32 * sin(u * PI);
+  const al = -(1 - u) * 0.34 * sin(u * PI);
   const rx = V.mul(camRt, r), ry = V.mul(camUp, r), col = [1.05, 1.08, 1.15];
   fxQuad(V.sub(V.sub(s.p,rx),ry), V.sub(V.add(s.p,rx),ry), V.add(V.add(s.p,rx),ry), V.add(V.sub(s.p,rx),ry), [...col,al],[...col,al],[...col,al],[...col,al], [-1,-1],[1,-1],[1,1],[-1,1]);
  }
@@ -1624,16 +2828,22 @@ function render(dt) {
   gl.depthMask(true); gl.disable(gl.BLEND);
  }
 
- // 5. Bloom + ACES Filmic Grading to Screen
+ // ---- PASS 2: DUAL-KAWASE HDR BLOOM + DEPTH-OF-FIELD BOKEH + ACES SHINKAI GRADING ----
  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
- rtB0.bind(); fsq(pBloomDown, { uC: rtScene.tex, uPx: [1 / W, 1 / H], uTh: 1.05 });
- rtB1.bind(); fsq(pBloomDown, { uC: rtB0.tex, uPx: [1 / rtB0.w, 1 / rtB0.h], uTh: 0.0 });
- rtU0.bind(); fsq(pBloomUp, { uC: rtB1.tex, uB: rtB0.tex, uPx: [1 / rtB1.w, 1 / rtB1.h] });
+ if (fx.post) {
+  rtB0.bind(); fsq(pBloomDown, { uC: rtScene.tex, uPx: [1 / W, 1 / H], uTh: 1.02 });
+  rtB1.bind(); fsq(pBloomDown, { uC: rtB0.tex, uPx: [1 / rtB0.w, 1 / rtB0.h], uTh: 0.0 });
+  rtU0.bind(); fsq(pBloomUp, { uC: rtB1.tex, uB: rtB0.tex, uPx: [1 / rtB1.w, 1 / rtB1.h] });
+ }
  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
- fsq(pFinal, { uC: rtScene.tex, uB: rtU0.tex, uBloom: w.bloom, uBoost: st.boost, uVig: 0.22, uSat: 1.08 });
+ fsq(pFinal, {
+  uC: rtScene.tex, uB: rtU0.tex, uDepth: rtScene.depthTex, uPx: [1 / W, 1 / H],
+  uBloom: w.bloom, uBoost: st.boost, uVig: 0.20, uSat: 1.10,
+  uDof: fx.dof, uFocusDist: backDist + 2.5, uPostOn: fx.post ? 1.0 : 0.0, uWorld: w.idx
+ });
 }
 
-// ======================== CONTROLS & MAIN LOOP ========================
+// ======================== MAIN LOOP + UI WIRING ========================
 let lastTs = 0, hudTick = 0;
 function loop(ts) {
  requestAnimationFrame(loop);
@@ -1642,8 +2852,9 @@ function loop(ts) {
   if (gl.clientWaitSync(st.fence, 0, 0) === gl.TIMEOUT_EXPIRED) return;
   gl.deleteSync(st.fence); st.fence = null;
   const ms = max(1, performance.now() - st.frameStart);
+  st.gpuMs = mix(st.gpuMs, ms, 0.15);
   st.fps = mix(st.fps, 1000 / max(ms, 16.6), 0.15);
-  if (ms > 70 && st.resScale > 0.5 && ++st.slowFrames > 4) { st.slowFrames = 0; st.resScale = 0.5; resize(); }
+  if (ms > 75 && st.resScale > 0.5 && ++st.slowFrames > 5) { st.slowFrames = 0; st.resScale = 0.5; resize(); }
  }
  const dt = clamp((ts - (lastTs || ts)) * 0.001, 0.008, 0.06);
  lastTs = ts;
@@ -1654,18 +2865,31 @@ function loop(ts) {
  gl.flush();
 
  if (++hudTick % 4 === 0 && st.hud) {
+  const fpsR = max(1, Math.round(st.fps));
   document.getElementById('vSpd').textContent = Math.round(st.speed * 3.6) + ' km/h';
   document.getElementById('vAlt').textContent = max(0, Math.round(st.pos[1])) + ' m';
   document.getElementById('vRng').textContent = st.score + ' / ' + st.rings.length;
-  document.getElementById('vFps').textContent = max(1, Math.round(st.fps)) + ' FPS';
+  document.getElementById('vFps').textContent = fpsR + ' FPS';
+  document.getElementById('pFps').textContent = fpsR + ' FPS';
+  document.getElementById('pMs').textContent = st.gpuMs.toFixed(1) + ' ms';
+  const wd = WORLD_DATA[st.worldId];
+  document.getElementById('pPts').textContent = (fx.bokeh && wd && wd.bokeh) ? wd.bokeh.count.toLocaleString() : '0';
  }
+}
+
+function toggleStudio(force) {
+ st.studioOpen = typeof force === 'boolean' ? force : !st.studioOpen;
+ document.getElementById('studio').classList.toggle('hide', !st.studioOpen);
+ document.getElementById('bStudio').classList.toggle('on', st.studioOpen);
 }
 
 addEventListener('keydown', e => {
  const k = e.key.toLowerCase(); keys[k] = true;
  if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','shift','e'].includes(k)) e.preventDefault();
  initSFX(); if (sfx && sfx.ctx.state === 'suspended') sfx.ctx.resume().catch(() => {});
- if (k === '1') spawnWorld('E'); else if (k === '2') spawnWorld('S'); else if (k === '3') spawnWorld('C'); else if (k === '4') spawnWorld('I');
+ if (k === '1') spawnWorld('W'); else if (k === '2') spawnWorld('E'); else if (k === '3') spawnWorld('S'); else if (k === '4') spawnWorld('C'); else if (k === '5') spawnWorld('I');
+ else if (k === 'b') setCompareMode(!fx.isAfter);
+ else if (k === 'g') toggleStudio();
  else if (k === 'r') spawnWorld(st.worldId);
  else if (k === 'h') { st.hud = !st.hud; document.getElementById('hud').style.opacity = st.hud ? 1 : 0; }
  else if (k === 'm') { sfxOn = !sfxOn; document.getElementById('bSfx').textContent = sfxOn ? '🔊' : '🔇'; }
@@ -1690,6 +2914,26 @@ addEventListener('pointerup', () => { mouse.down = false; });
 document.querySelectorAll('#worlds button').forEach(b => b.addEventListener('click', () => { initSFX(); spawnWorld(b.dataset.w); }));
 document.getElementById('bReset').addEventListener('click', () => spawnWorld(st.worldId));
 document.getElementById('bSfx').addEventListener('click', () => { sfxOn = !sfxOn; document.getElementById('bSfx').textContent = sfxOn ? '🔊' : '🔇'; });
+document.getElementById('bCompare').addEventListener('click', () => setCompareMode(!fx.isAfter));
+document.getElementById('bStudio').addEventListener('click', () => toggleStudio());
+document.getElementById('btnBefore').addEventListener('click', () => setCompareMode(false));
+document.getElementById('btnAfter').addEventListener('click', () => setCompareMode(true));
+
+for (const [id, key] of [['fxWater','water'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
+ document.getElementById(id).addEventListener('change', e => { fx[key] = e.target.checked; syncStudioUI(); });
+}
+const bindSlider = (id, key, valId, fmt) => {
+ document.getElementById(id).addEventListener('input', e => {
+  fx[key] = parseFloat(e.target.value);
+  document.getElementById(valId).textContent = fmt(fx[key]);
+ });
+};
+bindSlider('slSun', 'sunEl', 'valSun', v => Math.round(v) + '°');
+bindSlider('slHaze', 'haze', 'valHaze', v => v.toFixed(2));
+bindSlider('slClarity', 'clarity', 'valClarity', v => v.toFixed(2));
+bindSlider('slBokeh', 'bokehStr', 'valBokeh', v => v.toFixed(2));
+bindSlider('slDof', 'dof', 'valDof', v => v.toFixed(2));
+
 const bindHold = (id, prop) => {
  const el = document.getElementById(id);
  el.addEventListener('pointerdown', e => { e.stopPropagation(); initSFX(); if (sfx && sfx.ctx.state === 'suspended') sfx.ctx.resume().catch(() => {}); mouse[prop] = true; });
@@ -1698,9 +2942,21 @@ const bindHold = (id, prop) => {
 };
 bindHold('fireBtn', 'breath'); bindHold('boostBtn', 'boost');
 
-spawnWorld('E');
+window.DK_API = {
+ spawnWorld,
+ setCompare: setCompareMode,
+ setStudio: toggleStudio,
+ setBreath: v => { mouse.breath = !!v; },
+ setPose: (pos, yaw, pitch) => { st.pos = pos.slice(); st.yaw = yaw; st.pitch = pitch; },
+ setSunEl: v => { fx.sunEl = v; syncStudioUI(); },
+ getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
+};
+
+syncStudioUI();
+spawnWorld('W');
 requestAnimationFrame(loop);
 })();
+
 </script>
 </body>
 </html>
