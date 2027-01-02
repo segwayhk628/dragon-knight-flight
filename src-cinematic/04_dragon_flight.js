@@ -437,6 +437,7 @@ const WORLDS = {
 
 const fx = {
  water: true,
+ shadow: true,
  bokeh: true,
  clouds: true,
  komorebi: true,
@@ -500,6 +501,7 @@ function showBanner(text) {
 
 function syncStudioUI() {
  document.getElementById('fxWater').checked = fx.water;
+ document.getElementById('fxShadow').checked = fx.shadow;
  document.getElementById('fxBokeh').checked = fx.bokeh;
  document.getElementById('fxClouds').checked = fx.clouds;
  document.getElementById('fxKomorebi').checked = fx.komorebi;
@@ -509,7 +511,7 @@ function syncStudioUI() {
  document.getElementById('slClarity').value = fx.clarity; document.getElementById('valClarity').textContent = fx.clarity.toFixed(2);
  document.getElementById('slBokeh').value = fx.bokehStr; document.getElementById('valBokeh').textContent = fx.bokehStr.toFixed(2);
  document.getElementById('slDof').value = fx.dof; document.getElementById('valDof').textContent = fx.dof.toFixed(2);
- const allOn = fx.water && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
+ const allOn = fx.water && fx.shadow && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
  fx.isAfter = allOn;
  const bComp = document.getElementById('bCompare');
  bComp.textContent = allOn ? '✨ After 電影畫質' : '⬜ Before 原版背景';
@@ -519,7 +521,7 @@ function syncStudioUI() {
 }
 
 function setCompareMode(after) {
- fx.water = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
+ fx.water = after; fx.shadow = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
  fx.isAfter = after;
  syncStudioUI();
  showBanner(after ? '✨ After：KanaWorks 電影級光影全開' : '⬜ Before：未調校原版「青い床」背景');
@@ -551,8 +553,8 @@ function resize() {
  cv.width = W; cv.height = H;
  const rw = max(240, W >> 1), rh = max(135, H >> 1);
  if (!rtScene) {
-  rtScene = new RT(W, H, 2); // readable DEPTH_COMPONENT24 texture for DoF!
-  rtRefl  = new RT(rw, rh, 1); // half-res HDR planar reflection buffer!
+  rtScene = new RT(W, H, 2);
+  rtRefl  = new RT(rw, rh, 1);
   rtB0 = new RT(rw, rh, 0);
   rtB1 = new RT(max(120, W >> 2), max(68, H >> 2), 0);
   rtU0 = new RT(rw, rh, 0);
@@ -604,7 +606,6 @@ function step(dt) {
  st.vel = [fwd[0] * st.speed, fwd[1] * st.speed + st.flapImpulse * 14, fwd[2] * st.speed];
  st.pos[0] += st.vel[0] * dt; st.pos[1] += st.vel[1] * dt; st.pos[2] += st.vel[2] * dt;
 
- // World boundaries & dynamic vehicles (Coastal Ferry / Steam Train)
  if (st.worldId === 'W') {
   st.ferryX += 8.2 * dt; if (st.ferryX > 220) st.ferryX = -165;
   st.pos[0] = clamp(st.pos[0], -360, 360);
@@ -667,37 +668,34 @@ function step(dt) {
  }
 }
 
-// ======================== MULTI-PASS SCENE RENDERER (PLANAR REFLECTION + HDR SCENE + BOKEH + DOF + BLOOM) ========================
-function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, isRefl, clipY, waterY) {
+// ======================== MULTI-PASS SCENE RENDERER (PLANAR REFLECTION + CONTACT/DRAGON SHADOWS + BOKEH + DOF + BLOOM) ========================
+function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, dragShadU, isRefl, clipY, waterY) {
  const ferryPos = [st.ferryX, 0.0, -56.0];
  const haze = fx.clouds ? fx.haze : 0.35;
 
- // 1. Sky / Volumetric Clouds
  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
  fsq(pSky, {
   uCamM: camW, uEye: camPos, uSun: sun, uSunC: sunC, uF: F, uAsp: asp, uT: st.t,
   uReflY: isRefl ? waterY : -9999.0, uFxClouds: fx.clouds ? 1.0 : 0.0, uHaze: haze, uWorld: w.idx
  });
 
- // 2. World 3D Geometry + Dynamic Vehicles (Coastal Ferry / Rowboats / Steam Train)
  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
  const worldUni = {
   uVP: vpPass, uM: M.id(), uEye: camPos, uSun: sun, uSunC: sunC,
   uSky: w.sky, uHor: w.hor, uGnd: w.gnd, uFogC: fogC, uFogD: w.fogD, uT: st.t,
   uClipY: clipY, uIsRefl: isRefl ? 1.0 : 0.0, uFxKomorebi: fx.komorebi ? 1.0 : 0.0,
-  uFxWater: fx.water ? 1.0 : 0.0, uHaze: haze, uWorld: w.idx
+  uFxWater: fx.water ? 1.0 : 0.0, uFxShadow: fx.shadow ? 1.0 : 0.0, uHaze: haze, uWorld: w.idx,
+  ...dragShadU
  };
  if (wd.mesh && wd.mesh.count > 0) {
   pWorld.use(worldUni);
   gl.bindVertexArray(wd.mesh.vao); gl.drawElements(gl.TRIANGLES, wd.mesh.count, gl.UNSIGNED_INT, 0);
  }
  if (st.worldId === 'W') {
-  // Animated White-and-Blue Coastal Ferry gliding across the bay!
   const fm = getFerryMesh();
   const ferryBob = sin(st.t * 1.4) * 0.14;
   pWorld.use({ ...worldUni, uM: M.mul(M.tr(ferryPos[0], ferryBob, ferryPos[2]), M.rx(sin(st.t * 1.1) * 0.02)) });
   gl.bindVertexArray(fm.vao); gl.drawElements(gl.TRIANGLES, fm.count, gl.UNSIGNED_INT, 0);
-  // Gently bobbing Wooden Rowboat moored beside the wooden pier!
   const rm = getRowboatMesh();
   pWorld.use({ ...worldUni, uM: M.mul(M.tr(-11.5, 0.10 + sin(st.t * 1.8) * 0.12, 92.0), M.mul(M.ry(0.28 + sin(st.t * 0.7) * 0.05), M.rz(sin(st.t * 1.5) * 0.05))) });
   gl.bindVertexArray(rm.vao); gl.drawElements(gl.TRIANGLES, rm.count, gl.UNSIGNED_INT, 0);
@@ -707,7 +705,6 @@ function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dra
   gl.bindVertexArray(tm.vao); gl.drawElements(gl.TRIANGLES, tm.count, gl.UNSIGNED_INT, 0);
  }
 
- // 3. GPU-Instanced Organic Swaying Foliage (Sunflowers, Coastal Pines, Pink Cosmos, Layered Cedars)
  if (wd.foliage.length > 0) {
   pFoliage.use({
    uVP: vpPass, uEye: camPos, uSun: sun, uSunC: sunC, uSky: w.sky, uHor: w.hor, uGnd: w.gnd,
@@ -721,7 +718,6 @@ function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dra
   }
  }
 
- // 4. Hero Dragon Knight (reflected cleanly in water when isRefl is true!)
  pDragon.use({
   uVP: vpPass, uM: dragonM, uEyeO: camPos, uSun: sun, uSunC: sunC, uSky: w.sky, uHor: w.hor, uGnd: w.gnd,
   uL2: w.l2, uL2C: w.l2C, uL3: w.l3, uL3C: w.l3C,
@@ -741,6 +737,16 @@ function render(dt) {
  const R_drag = M.mul(M.ry(-st.yaw), M.mul(M.rx(st.pitch), M.rz(-st.roll)));
  const dragonM = M.mul(M.tr(...st.pos), R_drag);
 
+ // Live world-space forward/right vectors + wingbeat state for dynamic sun-projected dragon shadow!
+ const dFwd = V.norm([-dragonM[8], -dragonM[9], -dragonM[10]]);
+ const dRt  = V.norm([ dragonM[0],  dragonM[1],  dragonM[2]]);
+ const dragShadU = {
+  uDragPos: st.pos,
+  uDragFwd: dFwd,
+  uDragRt: dRt,
+  uDragAnim: [st.flapPhase, st.flapAmp, st.tuck, 1.0]
+ };
+
  const backDist = 5.4 + st.boost * 1.15;
  const upOff = 1.65 - st.pitch * 0.35;
  const camR = M.mul(M.ry(-st.yaw), M.mul(M.rx(st.pitch * 0.86 - 0.08), M.rz(-st.roll * 0.42)));
@@ -749,13 +755,11 @@ function render(dt) {
  const camW = [...camR.slice(0, 12), camPos[0], camPos[1], camPos[2], 1];
  const vp = M.mul(M.persp(F, asp, 0.15, 6000), M.invRigid(camW));
 
- // Compute dynamic solar warmth as user drags Sun Elevation slider!
  const sun = getSunVec(w);
  const lowSun = st.worldId === 'W' ? sstep(0.45, 0.14, sun[1]) : 0;
  const sunC = st.worldId === 'W' ? V.mix(w.sunC, [4.2, 2.0, 0.95], lowSun) : w.sunC;
  const fogC = st.worldId === 'W' ? V.mix(w.fogC, [1.05, 0.64, 0.46], lowSun) : w.fogC;
 
- // Rebuild Dragon Knight mesh & update world VFX
  buildDragonKnight(st, st.t);
  const wL = M.pt(dragonM, wingTipL), wR = M.pt(dragonM, wingTipR);
  for (let s = 0; s < 2; s++) {
@@ -785,27 +789,28 @@ function render(dt) {
   const wy = wd.water.waterY;
   const vpRefl = M.mul(vp, M.reflY(wy));
   rtRefl.bind([0, 0, 0, 1]);
-  drawScenePass(vpRefl, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, true, wy - 0.35, wy);
+  drawScenePass(vpRefl, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, dragShadU, true, wy - 0.35, wy);
  }
 
- // ---- PASS 1: MAIN HDR SCENE PASS (WITH READABLE DEPTH TEXTURE) ----
+ // ---- PASS 1: MAIN HDR SCENE PASS ----
  rtScene.bind([0, 0, 0, 1]);
- drawScenePass(vp, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, false, -9999.0, 0.0);
+ drawScenePass(vp, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, dragShadU, false, -9999.0, 0.0);
 
- // 1b. Optical Depth-Graded Water Mesh (Beer-Lambert Turquoise Shallows + Caustics + Planar Reflection + Ferry Wake!)
+ // 1b. Optical Depth-Graded Water Mesh + Live Dragon Shadow & Pier Contact Shadow!
  if (wd.water) {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   pWater.use({
    uVP: vp, uRefl: rtRefl.tex, uEye: camPos, uSun: sun, uSunC: sunC,
    uSky: w.sky, uHor: w.hor, uFogC: fogC, uFerryPos: [st.ferryX, 0.0, -56.0],
-   uRes: [W, H], uT: st.t, uFogD: w.fogD, uFxWater: fx.water ? 1.0 : 0.0,
-   uClarity: fx.clarity, uHaze: fx.clouds ? fx.haze : 0.35, uWaterY: wd.water.waterY, uWorld: w.idx
+   uRes: [W, H], uT: st.t, uFogD: w.fogD, uFxWater: fx.water ? 1.0 : 0.0, uFxShadow: fx.shadow ? 1.0 : 0.0,
+   uClarity: fx.clarity, uHaze: fx.clouds ? fx.haze : 0.35, uWaterY: wd.water.waterY, uWorld: w.idx,
+   ...dragShadU
   });
   gl.bindVertexArray(wd.water.vao);
   gl.drawElements(gl.TRIANGLES, wd.water.count, gl.UNSIGNED_INT, 0);
  }
 
- // 1c. 9,000 GPU-Instanced Sea-Surface Bokeh Glints (KanaWorks Secret #2: 玉ボケ!)
+ // 1c. 9,000 GPU-Instanced Sea-Surface Bokeh Glints
  const camRt = [camW[0], camW[1], camW[2]], camUp = [camW[4], camW[5], camW[6]];
  if (wd.bokeh && fx.bokeh && fx.bokehStr > 0.01) {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(false);
@@ -820,7 +825,7 @@ function render(dt) {
   gl.depthMask(true); gl.disable(gl.BLEND);
  }
 
- // 1d. Additive World VFX (Wingtip Trails, Dragon Fire Breath, Sky Rings, Train Steam)
+ // 1d. Additive World VFX
  fxNV = 0;
  const spdK = clamp((st.speed / w.baseSpd - 0.55) * 0.75 + st.boost * 0.9, 0.14, 1.3);
  for (let s = 0; s < 2; s++) {
@@ -913,8 +918,8 @@ function loop(ts) {
   document.getElementById('vFps').textContent = fpsR + ' FPS';
   document.getElementById('pFps').textContent = fpsR + ' FPS';
   document.getElementById('pMs').textContent = st.gpuMs.toFixed(1) + ' ms';
-  const wd = WORLD_DATA[st.worldId];
-  document.getElementById('pPts').textContent = (fx.bokeh && wd && wd.bokeh) ? wd.bokeh.count.toLocaleString() : '0';
+  const memMB = performance && performance.memory ? (performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(1) + ' MB' : 'WebGL2';
+  document.getElementById('pMem').textContent = memMB;
  }
 }
 
@@ -960,7 +965,7 @@ document.getElementById('bStudio').addEventListener('click', () => toggleStudio(
 document.getElementById('btnBefore').addEventListener('click', () => setCompareMode(false));
 document.getElementById('btnAfter').addEventListener('click', () => setCompareMode(true));
 
-for (const [id, key] of [['fxWater','water'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
+for (const [id, key] of [['fxWater','water'],['fxShadow','shadow'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
  document.getElementById(id).addEventListener('change', e => { fx[key] = e.target.checked; syncStudioUI(); });
 }
 const bindSlider = (id, key, valId, fmt) => {
@@ -986,11 +991,12 @@ bindHold('fireBtn', 'breath'); bindHold('boostBtn', 'boost');
 window.DK_API = {
  spawnWorld,
  setCompare: setCompareMode,
+ setShadow: v => { fx.shadow = !!v; syncStudioUI(); },
  setStudio: toggleStudio,
  setBreath: v => { mouse.breath = !!v; },
  setPose: (pos, yaw, pitch) => { st.pos = pos.slice(); st.yaw = yaw; st.pitch = pitch; },
  setSunEl: v => { fx.sunEl = v; syncStudioUI(); },
- getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
+ getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, shadow: fx.shadow, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
 };
 
 syncStudioUI();

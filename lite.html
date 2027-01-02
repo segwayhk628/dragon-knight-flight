@@ -94,12 +94,13 @@ canvas:active{cursor:grabbing}
     <div class="perf-bar">
      <span>幀率 <b id="pFps">60 FPS</b></span>
      <span>耗時 <b id="pMs">16.6 ms</b></span>
-     <span>光點 <b id="pPts">9,000</b></span>
+     <span>記憶體 <b id="pMem">8.4 MB</b></span>
     </div>
    </div>
    <div class="st-sec">
-    <div class="st-label">🧪 KanaWorks 核心技法開關</div>
+    <div class="st-label">🧪 KanaWorks & Jack 核心技法開關</div>
     <label class="tog"><span>🌊 水深透光＋即時鏡面反射</span><input type="checkbox" id="fxWater" checked></label>
+    <label class="tog"><span>🌑 接觸陰影＋飛龍動態投影</span><input type="checkbox" id="fxShadow" checked></label>
     <label class="tog"><span>✨ 9,000 海面玉ボケ光點</span><input type="checkbox" id="fxBokeh" checked></label>
     <label class="tog"><span>☁️ 體積雲＋大氣空氣感</span><input type="checkbox" id="fxClouds" checked></label>
     <label class="tog"><span>🌿 木漏れ日搖曳樹影＋風動植披</span><input type="checkbox" id="fxKomorebi" checked></label>
@@ -431,6 +432,83 @@ float caustics(vec2 p, float t){
  float c = pow(1.0 - min(a, b), 4.5);
  return clamp(c, 0.0, 1.8);
 }
+
+// Live Sun-Projected Animated Dragon Knight Shadow (casts flapping wings + torso + tail onto water, pier & terrain!)
+float dragonShadow(vec3 p, vec3 sun, vec3 dPos, vec3 dFwd, vec3 dRt, vec4 anim){
+ float sy = max(sun.y, 0.14);
+ float t = (dPos.y - p.y) / sy;
+ if (t < 0.25 || t > 95.0) return 0.0;
+ vec3 hit = p + sun * t;
+ vec3 rel = hit - dPos;
+ float lx = dot(rel, dRt);
+ float lz = dot(rel, dFwd); // +lz = toward head, -lz = toward tail
+ if (abs(lx) > 7.5 || lz > 5.5 || lz < -6.5) return 0.0;
+
+ float flap = anim.x, amp = anim.y, tuck = anim.z;
+ // Dynamic wingspan foreshortening as dragon flaps or tucks into a dive!
+ float wingSpan = (3.45 - tuck * 1.15) * (0.76 + 0.24 * cos(flap));
+ float sweep = 0.25 + tuck * 0.95;
+
+ // 1. Torso + neck + head silhouette
+ float bodyW = mix(0.46, 0.18, smoothstep(-0.4, 2.3, lz)) * smoothstep(-0.9, -0.2, lz) * smoothstep(2.55, 1.9, lz);
+ float dBody = abs(lx) - bodyW;
+
+ // 2. Sweeping tail + spade tip
+ float tailWag = sin(flap * 0.7 - lz * 1.1) * 0.14 * smoothstep(-0.6, -3.1, lz);
+ float tailW = mix(0.24, 0.05, smoothstep(-0.6, -2.9, lz)) + 0.22 * exp(-pow((lz + 3.05) * 3.2, 2.0));
+ float dTail = max(abs(lx - tailWag) - tailW, max(lz + 0.55, -3.35 - lz));
+
+ // 3. Dual-jointed swept dragon wings with scalloped trailing bay!
+ float ax = abs(lx);
+ float u = clamp(ax / max(wingSpan, 0.6), 0.0, 1.25);
+ float leadZ = 0.42 - u * (0.55 + sweep * 0.95) + sin(u * 3.14159) * 0.36;
+ float trailZ = -0.82 - u * (0.65 + sweep * 0.72) + sin(u * 9.42) * 0.16 * smoothstep(0.15, 0.95, u);
+ float dWing = max(max(ax - wingSpan, lz - leadZ), trailZ - lz);
+
+ float sdf = min(min(dBody, dTail), dWing);
+ // Physically-inspired altitude penumbra softening!
+ float penumbra = 0.24 + t * 0.046;
+ float cov = 1.0 - smoothstep(-penumbra * 0.35, penumbra, sdf);
+ float fade = exp(-t * 0.015) * smoothstep(0.25, 1.1, t);
+ return cov * fade * 0.86;
+}
+
+// Analytical Grounded Contact Shadows beneath Summer Pier Props, Pergola Posts, Pilings & Torii Plinths!
+float pierContactAO(vec3 p){
+ float ao = 1.0;
+ // Pier deck level (~y = 3.03) and coastal seawall (~y = 4.0)
+ if (p.y > 2.4 && p.y < 4.7 && p.z > 38.0 && p.z < 142.0 && abs(p.x) < 26.0) {
+  // Pier railing posts along x = +-5.2, z = 42..122 (every 10m)
+  float pz = clamp(floor((p.z - 42.0) / 10.0 + 0.5) * 10.0 + 42.0, 42.0, 122.0);
+  float dPost = min(length(p.xz - vec2(-5.2, pz)), length(p.xz - vec2(5.2, pz)));
+  ao *= mix(0.32, 1.0, smoothstep(0.32, 1.45, dPost));
+
+  // Cozy Pier Props contact shadows:
+  // 1) Beach ball at (-2.3, 108.5), 2) Coiled rope at (3.0, 101.5), 3) Iron bollard at (-3.7, 114.2)
+  ao *= mix(0.28, 1.0, smoothstep(0.25, 1.35, length(p.xz - vec2(-2.3, 108.5))));
+  ao *= mix(0.34, 1.0, smoothstep(0.30, 1.35, length(p.xz - vec2( 3.0, 101.5))));
+  ao *= mix(0.30, 1.0, smoothstep(0.22, 1.15, length(p.xz - vec2(-3.7, 114.2))));
+
+  // 4) Wooden Bench + Straw Hat + Katori-buta Pig along right pier promenade (x = 4.1, z = 117.5)
+  vec2 dBench = abs(p.xz - vec2(3.65, 117.5)) - vec2(0.85, 2.05);
+  ao *= mix(0.26, 1.0, smoothstep(0.0, 1.25, length(max(dBench, 0.0))));
+  ao *= mix(0.35, 1.0, smoothstep(0.18, 0.95, length(p.xz - vec2(3.55, 114.4)))); // katori-buta pig
+
+  // 5) Pair of Sky-Blue Flip-Flops beside stone steps (-3.9, 121.6)
+  ao *= mix(0.45, 1.0, smoothstep(0.15, 0.85, length(p.xz - vec2(-3.9, 121.6))));
+
+  // 6) Timber Pergola Roof Soft Shade + 4 Corner Posts (+-9.5, 123.5 / 132.5)
+  float dP1 = min(length(p.xz - vec2(-9.5, 123.5)), length(p.xz - vec2(9.5, 123.5)));
+  float dP2 = min(length(p.xz - vec2(-9.5, 132.5)), length(p.xz - vec2(9.5, 132.5)));
+  ao *= mix(0.28, 1.0, smoothstep(0.35, 1.85, min(dP1, dP2)));
+  vec2 dRoof = abs(p.xz - vec2(0.0, 128.0)) - vec2(10.6, 5.8);
+  ao *= mix(0.62, 1.0, smoothstep(0.0, 2.4, length(max(dRoof, 0.0))));
+ }
+ // Torii Gate granite plinth contact shadows at (-27.2, -18) and (-16.8, -18)
+ float dTorii = min(length(p.xz - vec2(-27.2, -18.0)), length(p.xz - vec2(-16.8, -18.0)));
+ ao *= mix(0.34, 1.0, smoothstep(1.1, 3.8, dTorii));
+ return ao;
+}
 `;
 
 // ======================== POST-PROCESSING (DUAL-KAWASE BLOOM + CINEMATIC DOF + ACES) ========================
@@ -473,7 +551,6 @@ void main(){
  vec3 c;
  if (uPostOn > 0.5 && uDof > 0.02) {
   float d0 = linDepth(texture(uDepth, uv).r);
-  // Keep Dragon Knight, pier, Torii, skyscrapers & mid-range crisp; gently bokeh extreme near/far
   float cocNear = smoothstep(uFocusDist * 0.48, 1.0, d0);
   float cocFar  = smoothstep(uFocusDist * 16.0, uFocusDist * 95.0, d0);
   float coc = max(cocNear * 0.85, cocFar * 0.55) * uDof;
@@ -512,7 +589,6 @@ void main(){
   c *= 1.0 - uVig * smoothstep(0.18, 0.80, r2 * 1.45);
  }
 
- // Filmic ACES & Makoto Shinkai warm-sunlight / cool-shadow color split
  c = aces(c);
  if (uPostOn > 0.5 && (uWorld == 0 || uWorld == 3 || uWorld == 4)) {
   float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -535,7 +611,6 @@ out vec4 o;
 
 vec3 ray(vec2 p){ vec2 q = p * 2.0 - 1.0; return normalize(mat3(uCamM) * vec3(q.x * uAsp / uF, q.y / uF, -1.0)); }
 
-// Raymarched Summer Cumulonimbus Tower density (World W / C / I)
 float summerCloud(vec3 p, float t){
  vec2 q = p.xz * 0.00145 + vec2(t * 0.0035, -t * 0.0018);
  float base = fbm2(q) * 0.60 + n2(q * 2.5 + 5.1) * 0.40;
@@ -547,7 +622,6 @@ float summerCloud(vec3 p, float t){
  return cov * profile * 1.55 - (0.34 + 0.34 * (1.0 - billow));
 }
 
-// Volumetric Sunset Cloud Sea Canyon density (World S)
 float cloudMap(vec2 p){
  float h = -18.0 + 66.0 * (fbm2(p * 0.0025 + vec2(1.7, 3.1)) - 0.42);
  float ridge = 1.0 - abs(2.0 * n2(p * 0.0044 + vec2(5.2, 1.1)) - 1.0);
@@ -579,7 +653,6 @@ void main(){
  float mu = max(dot(d, sun), 0.0);
 
  if (uWorld == 0 || uWorld == 3 || uWorld == 4) {
-  // ---- RICH MAKOTO SHINKAI CERULEAN SUMMER SKY ----
   float lowSun = smoothstep(0.42, 0.14, sun.y);
   vec3 zen = (uWorld == 0) ? mix(vec3(0.032, 0.21, 0.74), vec3(0.06, 0.14, 0.46), lowSun)
            : (uWorld == 3) ? vec3(0.045, 0.26, 0.76) : vec3(0.045, 0.24, 0.64);
@@ -599,7 +672,6 @@ void main(){
   vec3 sunWarm = mix(vec3(1.22, 1.08, 0.84), vec3(1.90, 0.78, 0.34), lowSun);
   sky += sunWarm * (pow(mu, 8.0) * 0.18 + pow(mu, 48.0) * 0.48) * exp(-abs(y - sun.y) * 2.6);
 
-  // Volumetric 3D Raymarched Shinkai Summer Cumulus Towers with rich blue-indigo shadow bellies!
   if (y > 0.005) {
    float t0 = max(140.0, (100.0 - eye.y) / max(y, 0.04));
    float t1 = min(2200.0, (410.0 - eye.y) / max(y, 0.04));
@@ -643,7 +715,6 @@ void main(){
   o = vec4(sky, 1.0);
 
  } else if (uWorld == 1) {
-  // ---- WORLD E: NIGHT HARBOUR CITY SKY + MILKY WAY + GIANT CRATERED MOON ----
   vec3 zen = vec3(0.024, 0.038, 0.125), mid = vec3(0.085, 0.082, 0.21), hor = vec3(0.32, 0.19, 0.22);
   vec3 sky = mix(mid, zen, smoothstep(0.08, 0.65, max(y, 0.0)));
   sky = mix(hor, sky, smoothstep(-0.02, 0.24, max(y, 0.0)));
@@ -673,7 +744,6 @@ void main(){
   o = vec4(sky, 1.0);
 
  } else {
-  // ---- WORLD S: VOLUMETRIC GOLDEN SUNSET CLOUD SEA ----
   vec3 zen = vec3(0.04, 0.06, 0.26), mid = vec3(0.24, 0.14, 0.44), hor = vec3(1.08, 0.48, 0.26), glow = vec3(1.65, 0.76, 0.28);
   vec3 bg = mix(mid, zen, smoothstep(0.10, 0.72, y));
   bg = mix(hor, bg, smoothstep(-0.04, 0.24, y));
@@ -723,12 +793,13 @@ void main(){
  }
 }`);
 
-// ======================== OPTICAL DEPTH-GRADED WATER + PLANAR REFLECTION SHADER ========================
+// ======================== OPTICAL DEPTH-GRADED WATER + PLANAR REFLECTION + LIVE DRAGON SHADOW ========================
 const pWater = new Prog('water', GLSL_NOISE + `
 uniform sampler2D uRefl;
-uniform vec3 uEye, uSun, uSunC, uSky, uHor, uFogC, uFerryPos;
+uniform vec3 uEye, uSun, uSunC, uSky, uHor, uFogC, uFerryPos, uDragPos, uDragFwd, uDragRt;
+uniform vec4 uDragAnim;
 uniform vec2 uRes;
-uniform float uT, uFogD, uFxWater, uClarity, uHaze, uWaterY;
+uniform float uT, uFogD, uFxWater, uFxShadow, uClarity, uHaze, uWaterY;
 uniform int uWorld;
 in vec3 vP;
 in float vDepth;
@@ -778,6 +849,23 @@ void main(){
 
  float fresnel = clamp(0.028 + 0.972 * pow(1.0 - nv, 4.4), 0.03, 0.94);
 
+ // Live dynamic Dragon Knight shadow (directional sun shadow + low-altitude overhead sky-occlusion under-shadow!) + pier contact shadow!
+ float dShad = 0.0;
+ float pierShad = 1.0;
+ if (uFxShadow > 0.5) {
+  vec3 refrP = vec3(vP.x + N.x * 0.9, vP.y, vP.z + N.z * 0.9);
+  float dSun = dragonShadow(refrP, sun, uDragPos, uDragFwd, uDragRt, uDragAnim);
+  // True vertical overhead sky-occlusion wingspan shadow directly beneath low-flying dragon
+  float dSky = dragonShadow(refrP, vec3(0.0, 1.0, 0.0), uDragPos, uDragFwd, uDragRt, uDragAnim) * 0.72;
+  dShad = max(dSun, dSky);
+  if (uWorld == 0) {
+   vec2 dPier = abs(vP.xz - vec2(0.0, 83.0)) - vec2(5.4, 43.0);
+   pierShad *= mix(0.42, 1.0, smoothstep(0.0, 2.8, length(max(dPier, 0.0))));
+   vec2 dBoat = abs(vP.xz - vec2(-11.5, 92.0)) - vec2(1.4, 3.3);
+   pierShad *= mix(0.44, 1.0, smoothstep(0.0, 1.8, length(max(dBoat, 0.0))));
+  }
+ }
+
  vec3 waterCol;
  if (uWorld == 1) {
   vec3 deep = vec3(0.012, 0.030, 0.072);
@@ -787,31 +875,32 @@ void main(){
   waterCol += vec3(1.15, 0.56, 0.20) * shore * shim * 0.24;
   vec3 H = normalize(sun + V);
   float spec = pow(sat(dot(N, H)), 220.0) * 3.8 + pow(sat(dot(N, H)), 26.0) * 0.22;
-  waterCol += uSunC * spec;
+  waterCol += uSunC * spec * (1.0 - dShad * 0.88);
+  waterCol *= (1.0 - dShad * 0.62);
  } else {
   vec2 refractP = vP.xz + N.xz * min(depth * 0.45, 3.2);
   float sandN = fbm2(refractP * 0.18);
   float rockMask = smoothstep(0.60, 0.78, fbm2(refractP * 0.11 + 6.3));
   vec3 seabed = mix(vec3(0.64, 0.60, 0.44), vec3(0.38, 0.44, 0.38), sandN);
   seabed = mix(seabed, vec3(0.12, 0.17, 0.16), rockMask * 0.85);
-  float caust = caustics(refractP, uT) * exp(-depth * 0.13) * sat(sun.y * 2.2);
-  seabed *= (0.42 + 0.55 * sat(sun.y * 1.6)) * uSunC * 0.40;
+  float caust = caustics(refractP, uT) * exp(-depth * 0.13) * sat(sun.y * 2.2) * (1.0 - dShad * 0.92) * pierShad;
+  seabed *= (0.42 + 0.55 * sat(sun.y * 1.6)) * uSunC * 0.40 * (1.0 - dShad * 0.78) * pierShad;
   seabed += vec3(0.75, 1.25, 1.15) * caust * 0.56;
 
   float clarity = max(0.25, uClarity);
   vec3 absorb = exp(-depth * vec3(0.42, 0.13, 0.065) / clarity);
   vec3 shallowTint = vec3(0.04, 0.54, 0.58);
   vec3 deepTint    = (uWorld == 4) ? vec3(0.014, 0.14, 0.20) : vec3(0.010, 0.10, 0.28);
-  float sss = pow(sat(dot(V, -sun + N * 0.55)), 4.0) * (0.28 + 0.72 * exp(-depth * 0.08));
-  vec3 bodyCol = mix(deepTint, shallowTint, exp(-depth * 0.10 / clarity));
+  float sss = pow(sat(dot(V, -sun + N * 0.55)), 4.0) * (0.28 + 0.72 * exp(-depth * 0.08)) * (1.0 - dShad * 0.82);
+  vec3 bodyCol = mix(deepTint, shallowTint, exp(-depth * 0.10 / clarity)) * (1.0 - dShad * 0.74) * mix(0.62, 1.0, pierShad);
   bodyCol += vec3(0.04, 0.44, 0.50) * sss * 0.62;
   vec3 refracted = mix(bodyCol, seabed, absorb);
 
-  waterCol = mix(refracted, reflCol * 0.94, clamp(fresnel * 0.86 + 0.04, 0.0, 0.90));
+  waterCol = mix(refracted, reflCol * 0.94 * (1.0 - dShad * 0.58), clamp(fresnel * 0.86 + 0.04, 0.0, 0.90));
 
   vec3 H = normalize(sun + V);
   float nh = sat(dot(N, H));
-  waterCol += uSunC * (pow(nh, 420.0) * 4.5 + pow(nh, 36.0) * 0.20);
+  waterCol += uSunC * (pow(nh, 420.0) * 4.5 + pow(nh, 36.0) * 0.20) * (1.0 - dShad * 0.92) * pierShad;
 
   float foamNoise = fbm2(vP.xz * 0.42 + vec2(uT * 0.35, -uT * 0.24));
   float shoreBand = smoothstep(2.4, 0.08, depth);
@@ -835,7 +924,7 @@ void main(){
    float rapid = smoothstep(0.58, 0.82, fbm2(vP.xz * 0.32 + vec2(0.0, uT * 1.8)));
    foam = max(foam, rapid * 0.42);
   }
-  vec3 foamCol = mix(vec3(0.76, 0.88, 0.94), vec3(1.15, 1.14, 1.10), sat(sun.y * 1.8));
+  vec3 foamCol = mix(vec3(0.76, 0.88, 0.94), vec3(1.15, 1.14, 1.10), sat(sun.y * 1.8)) * (1.0 - dShad * 0.55) * mix(0.68, 1.0, pierShad);
   waterCol = mix(waterCol, foamCol, clamp(foam, 0.0, 0.92));
  }
 
@@ -864,7 +953,6 @@ out vec4 o;
 void main(){
  float r = length(vU);
  if (r > 1.0) discard;
- // Crisp sparkling diamond core for small glints, delicate soft circular tamaboke disc for bokeh orbs!
  float diamond = exp(-r * r * 14.0) * 1.35 + exp(-(abs(vU.x) * 8.0 + abs(vU.y) * 2.2)) * 0.25 + exp(-(abs(vU.y) * 8.0 + abs(vU.x) * 2.2)) * 0.25;
  float disc = smoothstep(1.0, 0.74, r) * 0.42 + smoothstep(0.58, 0.86, r) * smoothstep(1.0, 0.82, r) * 0.32 + exp(-r * r * 5.0) * 0.48;
  float m = mix(diamond, disc, vSoft) * vAlpha;
@@ -909,7 +997,7 @@ void main(){
  float twinkle = 0.0;
  vec3 col = uSunC;
  float sz = 0.22;
- float isBigBokeh = step(0.82, r2); // 18% dreamy translucent tamaboke orbs, 82% crisp sparkling glints!
+ float isBigBokeh = step(0.82, r2);
  vSoft = isBigBokeh;
 
  if (uWorld == 0) {
@@ -934,13 +1022,11 @@ void main(){
   twinkle *= mix(0.95, 0.40, isBigBokeh);
   col = r1 < 0.62 ? vec3(2.35, 1.38, 0.52) : vec3(1.15, 1.62, 2.35);
  } else if (uWorld == 3) {
-  // Delicate floating sunlit sakura petals (small & airy!)
   twinkle = pow(0.5 + 0.5 * sin(uT * 2.5 + seed * 50.0), 2.5) * smoothstep(260.0, 16.0, dist) * 0.55;
   sz = (0.14 + r1 * 0.16) * (0.65 + 0.5 * uBokehStr);
   vSoft = 0.65;
   col = r1 < 0.72 ? vec3(2.0, 1.05, 1.38) : vec3(2.1, 1.85, 1.05);
  } else {
-  // Subtle golden canyon sunbeam dust motes (small & delicate!)
   twinkle = pow(0.5 + 0.5 * sin(uT * 1.8 + seed * 44.0), 4.5) * smoothstep(240.0, 20.0, dist) * 0.42;
   sz = (0.14 + r1 * 0.18) * (0.6 + 0.5 * uBokehStr);
   vSoft = 0.7;
@@ -953,15 +1039,15 @@ void main(){
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   return;
  }
- // Shift billboard slightly toward camera along V so water plane NEVER slices the bottom half of the circle!
  vec3 wp = pos + V * (sz * 1.35) + (uCamRt * q.x + uCamUp * q.y) * sz;
  gl_Position = uVP * vec4(wp, 1.0);
 }`);
 
-// ======================== UPGRADED WORLD ARCHITECTURE & TERRAIN SHADER ========================
+// ======================== UPGRADED WORLD ARCHITECTURE & TERRAIN SHADER (WITH CONTACT + DRAGON SHADOWS) ========================
 const pWorld = new Prog('world', GLSL_NOISE + `
-uniform vec3 uEye, uSun, uSunC, uSky, uHor, uGnd, uFogC;
-uniform float uFogD, uT, uClipY, uIsRefl, uFxKomorebi, uFxWater, uHaze;
+uniform vec3 uEye, uSun, uSunC, uSky, uHor, uGnd, uFogC, uDragPos, uDragFwd, uDragRt;
+uniform vec4 uDragAnim;
+uniform float uFogD, uT, uClipY, uIsRefl, uFxKomorebi, uFxWater, uFxShadow, uHaze;
 uniform int uWorld;
 in vec3 vP, vN, vL;
 in vec4 vC;
@@ -1035,20 +1121,26 @@ void main(){
    alb *= 0.55;
   }
  } else if (m == 2) {
-  // Weathered Pier Planks + Continuous World-Space Cross-Plank Wetness!
-  float grain = fbm2(vec2(vP.x * 2.4, vP.z * 0.48));
-  float fine = n2(vec2(vP.x * 18.0, vP.z * 2.8));
-  alb *= (0.74 + 0.38 * grain + 0.14 * (fine - 0.5));
-  float splash = smoothstep(0.40, 0.68, fbm2(vP.xz * 0.14 + vec2(4.2, 1.9))) * smoothstep(138.0, 56.0, vP.z);
-  float waterLine = smoothstep(2.6, 0.1, vP.y);
-  wet = clamp(max(splash * 0.88, waterLine) * uFxWater, 0.0, 1.0);
-  alb *= mix(1.0, 0.44, wet);
-  specStr = mix(0.08, 0.72, wet);
-  specPow = mix(20.0, 128.0, wet);
+  // Weathered Pier Planks & Timber Pergola Rafters + Continuous World-Space Cross-Plank Wetness!
+  float grain = fbm2(vec2(vP.x * 2.4, vP.z * 0.48 + vP.y * 1.4));
+  float fine = n2(vec2(vP.x * 18.0, vP.z * 2.8 + vP.y * 6.0));
+  alb *= (0.72 + 0.40 * grain + 0.16 * (fine - 0.5));
+  if (vP.y < 5.2) {
+   float splash = smoothstep(0.40, 0.68, fbm2(vP.xz * 0.14 + vec2(4.2, 1.9))) * smoothstep(138.0, 56.0, vP.z);
+   float waterLine = smoothstep(2.6, 0.1, vP.y);
+   wet = clamp(max(splash * 0.88, waterLine) * uFxWater, 0.0, 1.0);
+   alb *= mix(1.0, 0.44, wet);
+   specStr = mix(0.08, 0.72, wet);
+   specPow = mix(20.0, 128.0, wet);
+  } else {
+   // Overhead pergola cedar beams: subtle warm wood sheen
+   specStr = 0.14; specPow = 32.0;
+  }
  } else if (m == 3) {
-  float tex = fbm2(vP.xz * 0.35 + vP.y * 0.35);
+  // Vermilion Torii, Coastal Ferry, Lighthouse, Glass Wind Chime, Beach Ball, Straw Hat, Katori-buta
+  float tex = fbm2(vP.xz * 0.42 + vP.y * 0.42);
   alb *= 0.88 + 0.22 * tex;
-  specStr = 0.26; specPow = 42.0;
+  specStr = 0.36; specPow = 58.0;
  } else if (m == 4) {
   float tex = fbm2(vP.xz * 0.28 + vP.y * 0.22);
   alb *= 0.84 + 0.30 * tex;
@@ -1061,6 +1153,8 @@ void main(){
 
  float nl = dot(N, sun);
  float sunMask = sat(nl);
+ float contactAO = 1.0;
+
  if (uFxKomorebi > 0.5 && (uWorld == 0 || uWorld == 3 || uWorld == 4)) {
   float kMask = 1.0;
   if (uWorld == 0) {
@@ -1073,11 +1167,25 @@ void main(){
   sunMask *= kMask;
  }
 
- vec3 bounce = (uWorld == 0 && vP.y < 14.0) ? mix(uGnd, vec3(0.14, 0.46, 0.52), 0.55) : uGnd;
+ // Grounded Contact Shadows + Live Sun & Sky-Occlusion Dragon Knight Shadow!
+ if (uFxShadow > 0.5) {
+  if (uWorld == 0 && N.y > 0.35) {
+   contactAO = pierContactAO(vP);
+  }
+  float dSun = dragonShadow(vP, sun, uDragPos, uDragFwd, uDragRt, uDragAnim);
+  float dSky = dragonShadow(vP, vec3(0.0, 1.0, 0.0), uDragPos, uDragFwd, uDragRt, uDragAnim) * 0.65;
+  float dShad = max(dSun, dSky);
+  sunMask *= (1.0 - dShad * 0.90);
+  contactAO *= (1.0 - dShad * 0.48);
+ }
+
+ // Warm turquoise sea-bounce under wooden pergola rafters & sunlit coastal props!
+ vec3 bounce = (uWorld == 0 && vP.y < 16.0) ? mix(uGnd, vec3(0.24, 0.54, 0.58), 0.58) : uGnd;
+ if (uWorld == 0 && vP.y > 11.5 && N.y < -0.2) bounce = vec3(0.46, 0.42, 0.34); // warm golden deck bounce on pergola rafters!
  vec3 amb = mix(mix(bounce, uHor, smoothstep(-0.55, 0.18, N.y)), uSky, smoothstep(0.12, 0.92, N.y));
  vec3 H = normalize(sun + V);
  float spec = pow(sat(dot(N, H)), specPow) * specStr * sunMask;
- vec3 c = alb * (amb * 0.85 + uSunC * sunMask * 0.72) + uSunC * spec + emi;
+ vec3 c = alb * (amb * 0.85 * contactAO + uSunC * sunMask * 0.72 * mix(0.55, 1.0, contactAO)) + uSunC * spec + emi;
 
  float fog = 1.0 - exp(-dist * uFogD * uHaze);
  if (uWorld == 4) {
@@ -1630,18 +1738,83 @@ function getWorldData(id) {
   pushBox(v, ix, 18.5, 4.05, 104, 14.2, 0.65, 44, [0.22, 0.38, 0.16], 0); // lush soil bed for swaying sunflowers!
   for (let s = 0; s < 5; s++) pushBox(v, ix, -10.5, 3.3 - s * 0.65, 123.5 - s * 1.4, 5.2, 0.62, 1.5, [0.78, 0.76, 0.71], 4);
 
-  // Coastal Timber Pergola Shelter framing the pier entrance (overhead rafters + glass wind chime!)
+  // Coastal Timber Pergola Shelter (wood-grain cedar beams mat=2 framing top of view + delicate glass Fūrin wind chime!)
   const pergZ = 128;
   for (const px of [-9.5, 9.5]) for (const pz of [pergZ - 4.5, pergZ + 4.5]) {
-   pushBox(v, ix, px, 7.6, pz, 0.72, 7.2, 0.72, [0.36, 0.24, 0.16], 4);
+   pushBox(v, ix, px, 8.7, pz, 0.78, 9.8, 0.78, [0.42, 0.29, 0.19], 2);
+   pushBox(v, ix, px, 4.15, pz, 1.15, 0.55, 1.15, [0.58, 0.56, 0.52], 4); // stone post footing
   }
-  pushBox(v, ix, 0, 11.4, pergZ - 4.5, 21.5, 0.68, 0.72, [0.34, 0.22, 0.15], 4);
-  pushBox(v, ix, 0, 11.4, pergZ + 4.5, 21.5, 0.68, 0.72, [0.34, 0.22, 0.15], 4);
-  for (let r = -9; r <= 9; r += 1.8) pushBox(v, ix, r, 11.85, pergZ, 0.34, 0.42, 11.8, [0.40, 0.27, 0.18], 4);
-  pushBox(v, ix, 0, 12.25, pergZ, 22.0, 0.24, 12.2, [0.30, 0.21, 0.15], 4);
-  pushBox(v, ix, -1.8, 10.6, pergZ - 4.5, 0.06, 1.4, 0.06, [0.85, 0.16, 0.14], 6);
-  pushDome(v, ix, -1.8, 9.7, pergZ - 4.5, 0.42, 0.44, 0.42, 8, 6, [0.76, 0.94, 1.0], 6);
-  pushBox(v, ix, -1.8, 8.7, pergZ - 4.5, 0.24, 0.92, 0.04, [0.96, 0.30, 0.24], 6, 0.12);
+  pushBox(v, ix, 0, 13.7, pergZ - 4.5, 21.8, 0.72, 0.76, [0.44, 0.30, 0.19], 2);
+  pushBox(v, ix, 0, 13.7, pergZ + 4.5, 21.8, 0.72, 0.76, [0.44, 0.30, 0.19], 2);
+  for (let r = -9; r <= 9; r += 1.65) pushBox(v, ix, r, 14.15, pergZ, 0.36, 0.44, 12.2, [0.48, 0.34, 0.22], 2);
+  pushBox(v, ix, 0, 14.55, pergZ, 22.4, 0.26, 12.6, [0.34, 0.24, 0.17], 2);
+  // Delicate Glass Goldfish Wind Chime (Fūrin) hanging under left pergola beam (frames view cleanly!)
+  pushBox(v, ix, -3.6, 12.65, pergZ - 4.5, 0.05, 1.4, 0.05, [0.82, 0.14, 0.12], 3);
+  pushDome(v, ix, -3.6, 11.75, pergZ - 4.5, 0.32, 0.34, 0.32, 10, 6, [0.68, 0.88, 0.96], 3); // glossy translucent-feel glass
+  pushDome(v, ix, -3.46, 11.72, pergZ - 4.76, 0.10, 0.08, 0.06, 6, 4, [0.92, 0.22, 0.14], 3); // tiny painted red goldfish!
+  pushBox(v, ix, -3.6, 10.78, pergZ - 4.5, 0.20, 0.90, 0.04, [0.94, 0.92, 0.88], 3, 0.18);    // cream paper tanzaku
+  pushBox(v, ix, -3.6, 10.56, pergZ - 4.52, 0.20, 0.26, 0.05, [0.16, 0.48, 0.84], 3, 0.18);   // blue wave motif on tanzaku!
+
+  // ---- COZY KANAWORKS SUMMER PIER PROPS (ALL MATCHED BY GROUNDED CONTACT SHADOWS!) ----
+  const deckY = 3.04;
+  // 1) Weathered Wooden Bench (3.65, deckY, 117.5) + Woven Straw Hat with Crimson Ribbon!
+  pushBox(v, ix, 3.65, deckY + 0.62, 117.5, 1.15, 0.14, 3.6, [0.58, 0.40, 0.25], 2); // seat plank
+  pushBox(v, ix, 4.12, deckY + 1.18, 117.5, 0.14, 0.68, 3.6, [0.54, 0.37, 0.23], 2, 0, 0, -0.14); // backrest
+  for (const bz of [116.1, 118.9]) {
+   pushBox(v, ix, 3.25, deckY + 0.31, bz, 0.16, 0.62, 0.18, [0.42, 0.29, 0.19], 2);
+   pushBox(v, ix, 4.05, deckY + 0.31, bz, 0.16, 0.62, 0.18, [0.42, 0.29, 0.19], 2);
+  }
+  // Woven Straw Sun Hat resting on bench
+  pushCyl(v, ix, 3.55, deckY + 0.70, 116.9, 0.64, 0.60, 0.07, 12, [0.88, 0.76, 0.46], 3); // wide brim
+  pushDome(v, ix, 3.55, deckY + 0.76, 116.9, 0.34, 0.28, 0.34, 10, 5, [0.86, 0.73, 0.42], 3); // crown
+  pushCyl(v, ix, 3.55, deckY + 0.77, 116.9, 0.355, 0.355, 0.09, 10, [0.82, 0.16, 0.14], 3); // crimson ribbon!
+
+  // 2) White Ceramic Mosquito-Coil Pig (Katori-buta 蚊取り豚) at (3.55, deckY, 114.4)
+  pushDome(v, ix, 3.55, deckY + 0.28, 114.4, 0.32, 0.28, 0.38, 10, 6, [0.95, 0.94, 0.90], 3);
+  pushCyl(v, ix, 3.55, deckY + 0.16, 114.08, 0.15, 0.15, 0.14, 8, [0.92, 0.90, 0.86], 3); // snout
+  pushDome(v, ix, 3.38, deckY + 0.50, 114.24, 0.08, 0.10, 0.06, 6, 4, [0.94, 0.93, 0.88], 3); // ear L
+  pushDome(v, ix, 3.72, deckY + 0.50, 114.24, 0.08, 0.10, 0.06, 6, 4, [0.94, 0.93, 0.88], 3); // ear R
+  pushDome(v, ix, 3.55, deckY + 0.24, 114.18, 0.07, 0.07, 0.07, 6, 4, [1.0, 0.32, 0.08], 6); // glowing red incense ember!
+
+  // 3) Colorful 4-Panel Summer Beach Ball resting on pier planks at (-2.3, deckY, 108.5)
+  {
+   const bx = -2.3, by = deckY + 0.52, bz = 108.5, br = 0.52;
+   const bCols = [[0.92,0.22,0.18], [0.96,0.96,0.96], [0.14,0.48,0.88], [0.98,0.82,0.14]];
+   const nu = 12, nv = 8, base = v.length / 10;
+   for (let j = 0; j <= nv; j++) {
+    const phi = j / nv * PI, sp = sin(phi), cp = cos(phi);
+    for (let i = 0; i <= nu; i++) {
+     const th = i / nu * TAU, ct = cos(th), st = sin(th);
+     const c = bCols[floor((i % nu) / 3) % 4];
+     v.push(bx + ct * sp * br, by + cp * br, bz + st * sp * br, ct * sp, cp, st * sp, c[0], c[1], c[2], 3);
+    }
+   }
+   const strideB = nu + 1;
+   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = base + j * strideB + i; ix.push(a, a + strideB, a + 1, a + 1, a + strideB, a + strideB + 1);
+   }
+  }
+
+  // 4) Coiled Hemp Mooring Rope at (3.0, deckY, 101.5)
+  for (let ring = 0; ring < 3; ring++) {
+   const rr = 0.38 + ring * 0.22, segs = 12;
+   for (let s = 0; s < segs; s++) {
+    const a0 = s / segs * TAU, a1 = (s + 1) / segs * TAU;
+    pushRope(v, ix, [3.0 + cos(a0) * rr, deckY + 0.14 + (2 - ring) * 0.04, 101.5 + sin(a0) * rr],
+                    [3.0 + cos(a1) * rr, deckY + 0.14 + (2 - ring) * 0.04, 101.5 + sin(a1) * rr], 0, 0.16, 1, [0.76, 0.65, 0.44], 2);
+   }
+  }
+
+  // 5) Cast-Iron Mooring Bollard at (-3.7, deckY, 114.2)
+  pushCyl(v, ix, -3.7, deckY, 114.2, 0.44, 0.38, 0.14, 10, [0.16, 0.18, 0.21], 5);
+  pushCyl(v, ix, -3.7, deckY + 0.14, 114.2, 0.24, 0.22, 0.66, 10, [0.18, 0.20, 0.24], 5);
+  pushDome(v, ix, -3.7, deckY + 0.80, 114.2, 0.30, 0.14, 0.30, 10, 5, [0.22, 0.24, 0.28], 5);
+
+  // 6) Pair of Sky-Blue Flip-Flops resting beside the pier steps at (-3.9, deckY, 121.6)
+  pushBox(v, ix, -3.72, deckY + 0.05, 121.55, 0.22, 0.08, 0.56, [0.24, 0.72, 0.94], 3, 0.16);
+  pushBox(v, ix, -4.08, deckY + 0.05, 121.68, 0.22, 0.08, 0.56, [0.24, 0.72, 0.94], 3, -0.10);
+  pushBox(v, ix, -3.72, deckY + 0.12, 121.45, 0.20, 0.06, 0.10, [0.96, 0.96, 0.98], 3, 0.16);
+  pushBox(v, ix, -4.08, deckY + 0.12, 121.58, 0.20, 0.06, 0.10, [0.96, 0.96, 0.98], 3, -0.10);
 
   // Weathered Wooden Pier with 58 Individually Varied Planks + Cross-Plank Wetness + Drooping Rope Railings!
   pushBox(v, ix, -4.4, 2.2, 83, 0.65, 0.85, 86, [0.36, 0.26, 0.18], 2);
@@ -2396,6 +2569,7 @@ const WORLDS = {
 
 const fx = {
  water: true,
+ shadow: true,
  bokeh: true,
  clouds: true,
  komorebi: true,
@@ -2459,6 +2633,7 @@ function showBanner(text) {
 
 function syncStudioUI() {
  document.getElementById('fxWater').checked = fx.water;
+ document.getElementById('fxShadow').checked = fx.shadow;
  document.getElementById('fxBokeh').checked = fx.bokeh;
  document.getElementById('fxClouds').checked = fx.clouds;
  document.getElementById('fxKomorebi').checked = fx.komorebi;
@@ -2468,7 +2643,7 @@ function syncStudioUI() {
  document.getElementById('slClarity').value = fx.clarity; document.getElementById('valClarity').textContent = fx.clarity.toFixed(2);
  document.getElementById('slBokeh').value = fx.bokehStr; document.getElementById('valBokeh').textContent = fx.bokehStr.toFixed(2);
  document.getElementById('slDof').value = fx.dof; document.getElementById('valDof').textContent = fx.dof.toFixed(2);
- const allOn = fx.water && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
+ const allOn = fx.water && fx.shadow && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
  fx.isAfter = allOn;
  const bComp = document.getElementById('bCompare');
  bComp.textContent = allOn ? '✨ After 電影畫質' : '⬜ Before 原版背景';
@@ -2478,7 +2653,7 @@ function syncStudioUI() {
 }
 
 function setCompareMode(after) {
- fx.water = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
+ fx.water = after; fx.shadow = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
  fx.isAfter = after;
  syncStudioUI();
  showBanner(after ? '✨ After：KanaWorks 電影級光影全開' : '⬜ Before：未調校原版「青い床」背景');
@@ -2510,8 +2685,8 @@ function resize() {
  cv.width = W; cv.height = H;
  const rw = max(240, W >> 1), rh = max(135, H >> 1);
  if (!rtScene) {
-  rtScene = new RT(W, H, 2); // readable DEPTH_COMPONENT24 texture for DoF!
-  rtRefl  = new RT(rw, rh, 1); // half-res HDR planar reflection buffer!
+  rtScene = new RT(W, H, 2);
+  rtRefl  = new RT(rw, rh, 1);
   rtB0 = new RT(rw, rh, 0);
   rtB1 = new RT(max(120, W >> 2), max(68, H >> 2), 0);
   rtU0 = new RT(rw, rh, 0);
@@ -2563,7 +2738,6 @@ function step(dt) {
  st.vel = [fwd[0] * st.speed, fwd[1] * st.speed + st.flapImpulse * 14, fwd[2] * st.speed];
  st.pos[0] += st.vel[0] * dt; st.pos[1] += st.vel[1] * dt; st.pos[2] += st.vel[2] * dt;
 
- // World boundaries & dynamic vehicles (Coastal Ferry / Steam Train)
  if (st.worldId === 'W') {
   st.ferryX += 8.2 * dt; if (st.ferryX > 220) st.ferryX = -165;
   st.pos[0] = clamp(st.pos[0], -360, 360);
@@ -2626,37 +2800,34 @@ function step(dt) {
  }
 }
 
-// ======================== MULTI-PASS SCENE RENDERER (PLANAR REFLECTION + HDR SCENE + BOKEH + DOF + BLOOM) ========================
-function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, isRefl, clipY, waterY) {
+// ======================== MULTI-PASS SCENE RENDERER (PLANAR REFLECTION + CONTACT/DRAGON SHADOWS + BOKEH + DOF + BLOOM) ========================
+function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, dragShadU, isRefl, clipY, waterY) {
  const ferryPos = [st.ferryX, 0.0, -56.0];
  const haze = fx.clouds ? fx.haze : 0.35;
 
- // 1. Sky / Volumetric Clouds
  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
  fsq(pSky, {
   uCamM: camW, uEye: camPos, uSun: sun, uSunC: sunC, uF: F, uAsp: asp, uT: st.t,
   uReflY: isRefl ? waterY : -9999.0, uFxClouds: fx.clouds ? 1.0 : 0.0, uHaze: haze, uWorld: w.idx
  });
 
- // 2. World 3D Geometry + Dynamic Vehicles (Coastal Ferry / Rowboats / Steam Train)
  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
  const worldUni = {
   uVP: vpPass, uM: M.id(), uEye: camPos, uSun: sun, uSunC: sunC,
   uSky: w.sky, uHor: w.hor, uGnd: w.gnd, uFogC: fogC, uFogD: w.fogD, uT: st.t,
   uClipY: clipY, uIsRefl: isRefl ? 1.0 : 0.0, uFxKomorebi: fx.komorebi ? 1.0 : 0.0,
-  uFxWater: fx.water ? 1.0 : 0.0, uHaze: haze, uWorld: w.idx
+  uFxWater: fx.water ? 1.0 : 0.0, uFxShadow: fx.shadow ? 1.0 : 0.0, uHaze: haze, uWorld: w.idx,
+  ...dragShadU
  };
  if (wd.mesh && wd.mesh.count > 0) {
   pWorld.use(worldUni);
   gl.bindVertexArray(wd.mesh.vao); gl.drawElements(gl.TRIANGLES, wd.mesh.count, gl.UNSIGNED_INT, 0);
  }
  if (st.worldId === 'W') {
-  // Animated White-and-Blue Coastal Ferry gliding across the bay!
   const fm = getFerryMesh();
   const ferryBob = sin(st.t * 1.4) * 0.14;
   pWorld.use({ ...worldUni, uM: M.mul(M.tr(ferryPos[0], ferryBob, ferryPos[2]), M.rx(sin(st.t * 1.1) * 0.02)) });
   gl.bindVertexArray(fm.vao); gl.drawElements(gl.TRIANGLES, fm.count, gl.UNSIGNED_INT, 0);
-  // Gently bobbing Wooden Rowboat moored beside the wooden pier!
   const rm = getRowboatMesh();
   pWorld.use({ ...worldUni, uM: M.mul(M.tr(-11.5, 0.10 + sin(st.t * 1.8) * 0.12, 92.0), M.mul(M.ry(0.28 + sin(st.t * 0.7) * 0.05), M.rz(sin(st.t * 1.5) * 0.05))) });
   gl.bindVertexArray(rm.vao); gl.drawElements(gl.TRIANGLES, rm.count, gl.UNSIGNED_INT, 0);
@@ -2666,7 +2837,6 @@ function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dra
   gl.bindVertexArray(tm.vao); gl.drawElements(gl.TRIANGLES, tm.count, gl.UNSIGNED_INT, 0);
  }
 
- // 3. GPU-Instanced Organic Swaying Foliage (Sunflowers, Coastal Pines, Pink Cosmos, Layered Cedars)
  if (wd.foliage.length > 0) {
   pFoliage.use({
    uVP: vpPass, uEye: camPos, uSun: sun, uSunC: sunC, uSky: w.sky, uHor: w.hor, uGnd: w.gnd,
@@ -2680,7 +2850,6 @@ function drawScenePass(vpPass, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dra
   }
  }
 
- // 4. Hero Dragon Knight (reflected cleanly in water when isRefl is true!)
  pDragon.use({
   uVP: vpPass, uM: dragonM, uEyeO: camPos, uSun: sun, uSunC: sunC, uSky: w.sky, uHor: w.hor, uGnd: w.gnd,
   uL2: w.l2, uL2C: w.l2C, uL3: w.l3, uL3C: w.l3C,
@@ -2700,6 +2869,16 @@ function render(dt) {
  const R_drag = M.mul(M.ry(-st.yaw), M.mul(M.rx(st.pitch), M.rz(-st.roll)));
  const dragonM = M.mul(M.tr(...st.pos), R_drag);
 
+ // Live world-space forward/right vectors + wingbeat state for dynamic sun-projected dragon shadow!
+ const dFwd = V.norm([-dragonM[8], -dragonM[9], -dragonM[10]]);
+ const dRt  = V.norm([ dragonM[0],  dragonM[1],  dragonM[2]]);
+ const dragShadU = {
+  uDragPos: st.pos,
+  uDragFwd: dFwd,
+  uDragRt: dRt,
+  uDragAnim: [st.flapPhase, st.flapAmp, st.tuck, 1.0]
+ };
+
  const backDist = 5.4 + st.boost * 1.15;
  const upOff = 1.65 - st.pitch * 0.35;
  const camR = M.mul(M.ry(-st.yaw), M.mul(M.rx(st.pitch * 0.86 - 0.08), M.rz(-st.roll * 0.42)));
@@ -2708,13 +2887,11 @@ function render(dt) {
  const camW = [...camR.slice(0, 12), camPos[0], camPos[1], camPos[2], 1];
  const vp = M.mul(M.persp(F, asp, 0.15, 6000), M.invRigid(camW));
 
- // Compute dynamic solar warmth as user drags Sun Elevation slider!
  const sun = getSunVec(w);
  const lowSun = st.worldId === 'W' ? sstep(0.45, 0.14, sun[1]) : 0;
  const sunC = st.worldId === 'W' ? V.mix(w.sunC, [4.2, 2.0, 0.95], lowSun) : w.sunC;
  const fogC = st.worldId === 'W' ? V.mix(w.fogC, [1.05, 0.64, 0.46], lowSun) : w.fogC;
 
- // Rebuild Dragon Knight mesh & update world VFX
  buildDragonKnight(st, st.t);
  const wL = M.pt(dragonM, wingTipL), wR = M.pt(dragonM, wingTipR);
  for (let s = 0; s < 2; s++) {
@@ -2744,27 +2921,28 @@ function render(dt) {
   const wy = wd.water.waterY;
   const vpRefl = M.mul(vp, M.reflY(wy));
   rtRefl.bind([0, 0, 0, 1]);
-  drawScenePass(vpRefl, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, true, wy - 0.35, wy);
+  drawScenePass(vpRefl, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, dragShadU, true, wy - 0.35, wy);
  }
 
- // ---- PASS 1: MAIN HDR SCENE PASS (WITH READABLE DEPTH TEXTURE) ----
+ // ---- PASS 1: MAIN HDR SCENE PASS ----
  rtScene.bind([0, 0, 0, 1]);
- drawScenePass(vp, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, false, -9999.0, 0.0);
+ drawScenePass(vp, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, dragShadU, false, -9999.0, 0.0);
 
- // 1b. Optical Depth-Graded Water Mesh (Beer-Lambert Turquoise Shallows + Caustics + Planar Reflection + Ferry Wake!)
+ // 1b. Optical Depth-Graded Water Mesh + Live Dragon Shadow & Pier Contact Shadow!
  if (wd.water) {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   pWater.use({
    uVP: vp, uRefl: rtRefl.tex, uEye: camPos, uSun: sun, uSunC: sunC,
    uSky: w.sky, uHor: w.hor, uFogC: fogC, uFerryPos: [st.ferryX, 0.0, -56.0],
-   uRes: [W, H], uT: st.t, uFogD: w.fogD, uFxWater: fx.water ? 1.0 : 0.0,
-   uClarity: fx.clarity, uHaze: fx.clouds ? fx.haze : 0.35, uWaterY: wd.water.waterY, uWorld: w.idx
+   uRes: [W, H], uT: st.t, uFogD: w.fogD, uFxWater: fx.water ? 1.0 : 0.0, uFxShadow: fx.shadow ? 1.0 : 0.0,
+   uClarity: fx.clarity, uHaze: fx.clouds ? fx.haze : 0.35, uWaterY: wd.water.waterY, uWorld: w.idx,
+   ...dragShadU
   });
   gl.bindVertexArray(wd.water.vao);
   gl.drawElements(gl.TRIANGLES, wd.water.count, gl.UNSIGNED_INT, 0);
  }
 
- // 1c. 9,000 GPU-Instanced Sea-Surface Bokeh Glints (KanaWorks Secret #2: 玉ボケ!)
+ // 1c. 9,000 GPU-Instanced Sea-Surface Bokeh Glints
  const camRt = [camW[0], camW[1], camW[2]], camUp = [camW[4], camW[5], camW[6]];
  if (wd.bokeh && fx.bokeh && fx.bokehStr > 0.01) {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(false);
@@ -2779,7 +2957,7 @@ function render(dt) {
   gl.depthMask(true); gl.disable(gl.BLEND);
  }
 
- // 1d. Additive World VFX (Wingtip Trails, Dragon Fire Breath, Sky Rings, Train Steam)
+ // 1d. Additive World VFX
  fxNV = 0;
  const spdK = clamp((st.speed / w.baseSpd - 0.55) * 0.75 + st.boost * 0.9, 0.14, 1.3);
  for (let s = 0; s < 2; s++) {
@@ -2872,8 +3050,8 @@ function loop(ts) {
   document.getElementById('vFps').textContent = fpsR + ' FPS';
   document.getElementById('pFps').textContent = fpsR + ' FPS';
   document.getElementById('pMs').textContent = st.gpuMs.toFixed(1) + ' ms';
-  const wd = WORLD_DATA[st.worldId];
-  document.getElementById('pPts').textContent = (fx.bokeh && wd && wd.bokeh) ? wd.bokeh.count.toLocaleString() : '0';
+  const memMB = performance && performance.memory ? (performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(1) + ' MB' : 'WebGL2';
+  document.getElementById('pMem').textContent = memMB;
  }
 }
 
@@ -2919,7 +3097,7 @@ document.getElementById('bStudio').addEventListener('click', () => toggleStudio(
 document.getElementById('btnBefore').addEventListener('click', () => setCompareMode(false));
 document.getElementById('btnAfter').addEventListener('click', () => setCompareMode(true));
 
-for (const [id, key] of [['fxWater','water'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
+for (const [id, key] of [['fxWater','water'],['fxShadow','shadow'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
  document.getElementById(id).addEventListener('change', e => { fx[key] = e.target.checked; syncStudioUI(); });
 }
 const bindSlider = (id, key, valId, fmt) => {
@@ -2945,11 +3123,12 @@ bindHold('fireBtn', 'breath'); bindHold('boostBtn', 'boost');
 window.DK_API = {
  spawnWorld,
  setCompare: setCompareMode,
+ setShadow: v => { fx.shadow = !!v; syncStudioUI(); },
  setStudio: toggleStudio,
  setBreath: v => { mouse.breath = !!v; },
  setPose: (pos, yaw, pitch) => { st.pos = pos.slice(); st.yaw = yaw; st.pitch = pitch; },
  setSunEl: v => { fx.sunEl = v; syncStudioUI(); },
- getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
+ getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, shadow: fx.shadow, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
 };
 
 syncStudioUI();

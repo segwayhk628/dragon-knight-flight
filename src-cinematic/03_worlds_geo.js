@@ -304,18 +304,83 @@ function getWorldData(id) {
   pushBox(v, ix, 18.5, 4.05, 104, 14.2, 0.65, 44, [0.22, 0.38, 0.16], 0); // lush soil bed for swaying sunflowers!
   for (let s = 0; s < 5; s++) pushBox(v, ix, -10.5, 3.3 - s * 0.65, 123.5 - s * 1.4, 5.2, 0.62, 1.5, [0.78, 0.76, 0.71], 4);
 
-  // Coastal Timber Pergola Shelter framing the pier entrance (overhead rafters + glass wind chime!)
+  // Coastal Timber Pergola Shelter (wood-grain cedar beams mat=2 framing top of view + delicate glass Fūrin wind chime!)
   const pergZ = 128;
   for (const px of [-9.5, 9.5]) for (const pz of [pergZ - 4.5, pergZ + 4.5]) {
-   pushBox(v, ix, px, 7.6, pz, 0.72, 7.2, 0.72, [0.36, 0.24, 0.16], 4);
+   pushBox(v, ix, px, 8.7, pz, 0.78, 9.8, 0.78, [0.42, 0.29, 0.19], 2);
+   pushBox(v, ix, px, 4.15, pz, 1.15, 0.55, 1.15, [0.58, 0.56, 0.52], 4); // stone post footing
   }
-  pushBox(v, ix, 0, 11.4, pergZ - 4.5, 21.5, 0.68, 0.72, [0.34, 0.22, 0.15], 4);
-  pushBox(v, ix, 0, 11.4, pergZ + 4.5, 21.5, 0.68, 0.72, [0.34, 0.22, 0.15], 4);
-  for (let r = -9; r <= 9; r += 1.8) pushBox(v, ix, r, 11.85, pergZ, 0.34, 0.42, 11.8, [0.40, 0.27, 0.18], 4);
-  pushBox(v, ix, 0, 12.25, pergZ, 22.0, 0.24, 12.2, [0.30, 0.21, 0.15], 4);
-  pushBox(v, ix, -1.8, 10.6, pergZ - 4.5, 0.06, 1.4, 0.06, [0.85, 0.16, 0.14], 6);
-  pushDome(v, ix, -1.8, 9.7, pergZ - 4.5, 0.42, 0.44, 0.42, 8, 6, [0.76, 0.94, 1.0], 6);
-  pushBox(v, ix, -1.8, 8.7, pergZ - 4.5, 0.24, 0.92, 0.04, [0.96, 0.30, 0.24], 6, 0.12);
+  pushBox(v, ix, 0, 13.7, pergZ - 4.5, 21.8, 0.72, 0.76, [0.44, 0.30, 0.19], 2);
+  pushBox(v, ix, 0, 13.7, pergZ + 4.5, 21.8, 0.72, 0.76, [0.44, 0.30, 0.19], 2);
+  for (let r = -9; r <= 9; r += 1.65) pushBox(v, ix, r, 14.15, pergZ, 0.36, 0.44, 12.2, [0.48, 0.34, 0.22], 2);
+  pushBox(v, ix, 0, 14.55, pergZ, 22.4, 0.26, 12.6, [0.34, 0.24, 0.17], 2);
+  // Delicate Glass Goldfish Wind Chime (Fūrin) hanging under left pergola beam (frames view cleanly!)
+  pushBox(v, ix, -3.6, 12.65, pergZ - 4.5, 0.05, 1.4, 0.05, [0.82, 0.14, 0.12], 3);
+  pushDome(v, ix, -3.6, 11.75, pergZ - 4.5, 0.32, 0.34, 0.32, 10, 6, [0.68, 0.88, 0.96], 3); // glossy translucent-feel glass
+  pushDome(v, ix, -3.46, 11.72, pergZ - 4.76, 0.10, 0.08, 0.06, 6, 4, [0.92, 0.22, 0.14], 3); // tiny painted red goldfish!
+  pushBox(v, ix, -3.6, 10.78, pergZ - 4.5, 0.20, 0.90, 0.04, [0.94, 0.92, 0.88], 3, 0.18);    // cream paper tanzaku
+  pushBox(v, ix, -3.6, 10.56, pergZ - 4.52, 0.20, 0.26, 0.05, [0.16, 0.48, 0.84], 3, 0.18);   // blue wave motif on tanzaku!
+
+  // ---- COZY KANAWORKS SUMMER PIER PROPS (ALL MATCHED BY GROUNDED CONTACT SHADOWS!) ----
+  const deckY = 3.04;
+  // 1) Weathered Wooden Bench (3.65, deckY, 117.5) + Woven Straw Hat with Crimson Ribbon!
+  pushBox(v, ix, 3.65, deckY + 0.62, 117.5, 1.15, 0.14, 3.6, [0.58, 0.40, 0.25], 2); // seat plank
+  pushBox(v, ix, 4.12, deckY + 1.18, 117.5, 0.14, 0.68, 3.6, [0.54, 0.37, 0.23], 2, 0, 0, -0.14); // backrest
+  for (const bz of [116.1, 118.9]) {
+   pushBox(v, ix, 3.25, deckY + 0.31, bz, 0.16, 0.62, 0.18, [0.42, 0.29, 0.19], 2);
+   pushBox(v, ix, 4.05, deckY + 0.31, bz, 0.16, 0.62, 0.18, [0.42, 0.29, 0.19], 2);
+  }
+  // Woven Straw Sun Hat resting on bench
+  pushCyl(v, ix, 3.55, deckY + 0.70, 116.9, 0.64, 0.60, 0.07, 12, [0.88, 0.76, 0.46], 3); // wide brim
+  pushDome(v, ix, 3.55, deckY + 0.76, 116.9, 0.34, 0.28, 0.34, 10, 5, [0.86, 0.73, 0.42], 3); // crown
+  pushCyl(v, ix, 3.55, deckY + 0.77, 116.9, 0.355, 0.355, 0.09, 10, [0.82, 0.16, 0.14], 3); // crimson ribbon!
+
+  // 2) White Ceramic Mosquito-Coil Pig (Katori-buta 蚊取り豚) at (3.55, deckY, 114.4)
+  pushDome(v, ix, 3.55, deckY + 0.28, 114.4, 0.32, 0.28, 0.38, 10, 6, [0.95, 0.94, 0.90], 3);
+  pushCyl(v, ix, 3.55, deckY + 0.16, 114.08, 0.15, 0.15, 0.14, 8, [0.92, 0.90, 0.86], 3); // snout
+  pushDome(v, ix, 3.38, deckY + 0.50, 114.24, 0.08, 0.10, 0.06, 6, 4, [0.94, 0.93, 0.88], 3); // ear L
+  pushDome(v, ix, 3.72, deckY + 0.50, 114.24, 0.08, 0.10, 0.06, 6, 4, [0.94, 0.93, 0.88], 3); // ear R
+  pushDome(v, ix, 3.55, deckY + 0.24, 114.18, 0.07, 0.07, 0.07, 6, 4, [1.0, 0.32, 0.08], 6); // glowing red incense ember!
+
+  // 3) Colorful 4-Panel Summer Beach Ball resting on pier planks at (-2.3, deckY, 108.5)
+  {
+   const bx = -2.3, by = deckY + 0.52, bz = 108.5, br = 0.52;
+   const bCols = [[0.92,0.22,0.18], [0.96,0.96,0.96], [0.14,0.48,0.88], [0.98,0.82,0.14]];
+   const nu = 12, nv = 8, base = v.length / 10;
+   for (let j = 0; j <= nv; j++) {
+    const phi = j / nv * PI, sp = sin(phi), cp = cos(phi);
+    for (let i = 0; i <= nu; i++) {
+     const th = i / nu * TAU, ct = cos(th), st = sin(th);
+     const c = bCols[floor((i % nu) / 3) % 4];
+     v.push(bx + ct * sp * br, by + cp * br, bz + st * sp * br, ct * sp, cp, st * sp, c[0], c[1], c[2], 3);
+    }
+   }
+   const strideB = nu + 1;
+   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = base + j * strideB + i; ix.push(a, a + strideB, a + 1, a + 1, a + strideB, a + strideB + 1);
+   }
+  }
+
+  // 4) Coiled Hemp Mooring Rope at (3.0, deckY, 101.5)
+  for (let ring = 0; ring < 3; ring++) {
+   const rr = 0.38 + ring * 0.22, segs = 12;
+   for (let s = 0; s < segs; s++) {
+    const a0 = s / segs * TAU, a1 = (s + 1) / segs * TAU;
+    pushRope(v, ix, [3.0 + cos(a0) * rr, deckY + 0.14 + (2 - ring) * 0.04, 101.5 + sin(a0) * rr],
+                    [3.0 + cos(a1) * rr, deckY + 0.14 + (2 - ring) * 0.04, 101.5 + sin(a1) * rr], 0, 0.16, 1, [0.76, 0.65, 0.44], 2);
+   }
+  }
+
+  // 5) Cast-Iron Mooring Bollard at (-3.7, deckY, 114.2)
+  pushCyl(v, ix, -3.7, deckY, 114.2, 0.44, 0.38, 0.14, 10, [0.16, 0.18, 0.21], 5);
+  pushCyl(v, ix, -3.7, deckY + 0.14, 114.2, 0.24, 0.22, 0.66, 10, [0.18, 0.20, 0.24], 5);
+  pushDome(v, ix, -3.7, deckY + 0.80, 114.2, 0.30, 0.14, 0.30, 10, 5, [0.22, 0.24, 0.28], 5);
+
+  // 6) Pair of Sky-Blue Flip-Flops resting beside the pier steps at (-3.9, deckY, 121.6)
+  pushBox(v, ix, -3.72, deckY + 0.05, 121.55, 0.22, 0.08, 0.56, [0.24, 0.72, 0.94], 3, 0.16);
+  pushBox(v, ix, -4.08, deckY + 0.05, 121.68, 0.22, 0.08, 0.56, [0.24, 0.72, 0.94], 3, -0.10);
+  pushBox(v, ix, -3.72, deckY + 0.12, 121.45, 0.20, 0.06, 0.10, [0.96, 0.96, 0.98], 3, 0.16);
+  pushBox(v, ix, -4.08, deckY + 0.12, 121.58, 0.20, 0.06, 0.10, [0.96, 0.96, 0.98], 3, -0.10);
 
   // Weathered Wooden Pier with 58 Individually Varied Planks + Cross-Plank Wetness + Drooping Rope Railings!
   pushBox(v, ix, -4.4, 2.2, 83, 0.65, 0.85, 86, [0.36, 0.26, 0.18], 2);
