@@ -101,6 +101,7 @@ canvas:active{cursor:grabbing}
     <div class="st-label">🧪 KanaWorks & Jack 核心技法開關</div>
     <label class="tog"><span>🌊 水深透光＋即時鏡面反射</span><input type="checkbox" id="fxWater" checked></label>
     <label class="tog"><span>🌑 接觸陰影＋飛龍動態投影</span><input type="checkbox" id="fxShadow" checked></label>
+    <label class="tog"><span>☀️ 丁達爾光束＋分層海霧</span><input type="checkbox" id="fxRays" checked></label>
     <label class="tog"><span>✨ 9,000 海面玉ボケ光點</span><input type="checkbox" id="fxBokeh" checked></label>
     <label class="tog"><span>☁️ 體積雲＋大氣空氣感</span><input type="checkbox" id="fxClouds" checked></label>
     <label class="tog"><span>🌿 木漏れ日搖曳樹影＋風動植披</span><input type="checkbox" id="fxKomorebi" checked></label>
@@ -109,6 +110,7 @@ canvas:active{cursor:grabbing}
    <div class="st-sec">
     <div class="st-label">🎛️ 實時光影參數 (lil-gui 風格)</div>
     <div class="sld"><div class="sld-head"><span>☀️ 太陽高度角</span><span id="valSun">34°</span></div><input type="range" id="slSun" min="8" max="68" step="1" value="34"></div>
+    <div class="sld"><div class="sld-head"><span>🌟 光束與晨霧濃度</span><span id="valRays">1.00</span></div><input type="range" id="slRays" min="0" max="2.0" step="0.05" value="1.0"></div>
     <div class="sld"><div class="sld-head"><span>🌫️ 大氣空氣霧感</span><span id="valHaze">1.00</span></div><input type="range" id="slHaze" min="0" max="2.2" step="0.05" value="1.0"></div>
     <div class="sld"><div class="sld-head"><span>💎 海水清澈透光</span><span id="valClarity">1.00</span></div><input type="range" id="slClarity" min="0.2" max="1.8" step="0.05" value="1.0"></div>
     <div class="sld"><div class="sld-head"><span>🔆 玉ボケ閃耀強度</span><span id="valBokeh">1.00</span></div><input type="range" id="slBokeh" min="0" max="2.2" step="0.05" value="1.0"></div>
@@ -534,12 +536,94 @@ void main(){
  o = vec4(texture(uB, uv).rgb + s / 16.0 * 0.90, 1.0);
 }`);
 
-// Final compositing with true Depth-of-Field Bokeh Gather + Bloom + Makoto Shinkai Color Grading
+// Half-Resolution Depth-Occluded Volumetric Tyndall God Rays Pass (18 IGN-jittered radial occlusion taps)
+const pGodRays = new Prog('godrays', `
+in vec2 uv;
+uniform sampler2D uDepth;
+uniform mat4 uCamM;
+uniform vec3 uSun;
+uniform vec2 uSunUV;
+uniform float uSunVis, uF, uAsp, uT, uRaysStr;
+uniform int uWorld;
+out vec4 o;
+
+float linDepth(float z){ float n = 0.15, f = 6000.0; return (2.0 * n * f) / (f + n - (z * 2.0 - 1.0) * (f - n)); }
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+void main(){
+ if (uSunVis <= 0.001 || uRaysStr <= 0.001) { o = vec4(0.0); return; }
+ vec2 q = uv * 2.0 - 1.0;
+ vec3 rd = normalize(mat3(uCamM) * vec3(q.x * uAsp / uF, q.y / uF, -1.0));
+ float mu = max(dot(rd, normalize(uSun)), 0.0);
+
+ // Vector from fragment toward projected screen-space sun (handles sun slightly off-screen smoothly!)
+ vec2 toSun = uSunUV - uv;
+ float aspectDist = length(vec2(toSun.x * uAsp, toSun.y));
+ float rayLen = min(length(toSun), 0.72);
+ vec2 dirUV = toSun / max(length(toSun), 1e-4);
+
+ const int STEPS = 18;
+ float stepLen = rayLen / float(STEPS);
+ float jitter = ign(gl_FragCoord.xy + fract(uT * 7.13) * 19.0);
+
+ float illum = 0.0;
+ float weight = 1.0;
+ for (int i = 0; i < STEPS; i++) {
+  float fi = (float(i) + jitter) * stepLen;
+  vec2 sUV = uv + dirUV * fi;
+  float openSky = 1.0;
+  if (sUV.x >= 0.0 && sUV.x <= 1.0 && sUV.y >= 0.0 && sUV.y <= 1.0) {
+   float ds = linDepth(texture(uDepth, sUV).r);
+   // Foreground Torii Gate, pine canopies, pergola beams & dragon strongly carve light shafts;
+   // mountain saddles partially transmit grazing shafts; pure sky transmits 100%!
+   float midOpen = smoothstep(52.0, 210.0, ds);
+   float farOpen = smoothstep(580.0, 2800.0, ds);
+   openSky = midOpen * (0.48 + 0.52 * farOpen);
+  }
+  illum += openSky * weight;
+  weight *= 0.915;
+ }
+ illum /= 9.8;
+
+ // Organic volumetric shaft curtains radiating from sun center (Makoto Shinkai / Tyndall filaments)
+ float ang = atan(uv.y - uSunUV.y, (uv.x - uSunUV.x) * uAsp);
+ float shafts = 0.52
+  + 0.24 * sin(ang * 11.0 + uT * 0.16)
+  + 0.15 * sin(ang * 23.0 - uT * 0.11 + 1.4)
+  + 0.09 * sin(ang * 39.0 + uT * 0.08 + 2.8);
+ shafts = clamp(shafts, 0.22, 1.0);
+
+ // Physical Mie forward-scatter envelope + smooth radial falloff
+ float radial = exp(-aspectDist * 1.15) * (0.32 + 0.68 * pow(mu, 3.0));
+ // Gentle depth gate: keep dragon's closest silhouette clean while letting shafts wash over Torii, bay & mountains
+ float dSelf = linDepth(texture(uDepth, uv).r);
+ float selfAtten = mix(0.28, 1.0, smoothstep(4.0, 38.0, dSelf));
+
+ float intensity = illum * shafts * radial * uSunVis * uRaysStr * selfAtten;
+
+ // World-adaptive Makoto Shinkai Tyndall palette
+ vec3 coreCol, edgeCol;
+ if (uWorld == 1) {
+  coreCol = vec3(0.56, 0.72, 1.18); edgeCol = vec3(0.22, 0.34, 0.68); // Moonlight silver-indigo shafts
+ } else if (uWorld == 2) {
+  coreCol = vec3(1.52, 0.78, 0.34); edgeCol = vec3(1.05, 0.44, 0.36); // Sunset blazing amber shafts
+ } else if (uWorld == 3) {
+  coreCol = vec3(1.26, 1.02, 0.78); edgeCol = vec3(0.95, 0.72, 0.86); // Warm blossom rose-gold shafts
+ } else {
+  coreCol = vec3(1.28, 1.08, 0.72); edgeCol = vec3(0.46, 0.84, 1.02); // Summer Torii Bay gold-to-cyan Tyndall rays!
+ }
+ vec3 col = mix(edgeCol, coreCol, pow(mu, 2.2) * 0.75 + 0.25) * intensity * 0.68;
+ o = vec4(col, intensity);
+}`);
+
+// Final compositing with DoF Bokeh Gather + Layered Coastal Morning Mist + Volumetric God Rays + Bloom + ACES Grading
 const pFinal = new Prog('final', `
 in vec2 uv;
-uniform sampler2D uC, uB, uDepth;
+uniform sampler2D uC, uB, uDepth, uRays;
+uniform mat4 uCamM;
+uniform vec3 uEye, uSun;
 uniform vec2 uPx;
-uniform float uBloom, uBoost, uVig, uSat, uDof, uFocusDist, uPostOn;
+uniform float uBloom, uBoost, uVig, uSat, uDof, uFocusDist, uPostOn, uF, uAsp, uT, uWaterY, uFxRays, uRaysStr, uHaze;
 uniform int uWorld;
 out vec4 o;
 
@@ -548,9 +632,9 @@ float linDepth(float z){ float n = 0.15, f = 6000.0; return (2.0 * n * f) / (f +
 
 void main(){
  vec2 q = uv - 0.5; float r2 = dot(q, q);
+ float d0 = linDepth(texture(uDepth, uv).r);
  vec3 c;
  if (uPostOn > 0.5 && uDof > 0.02) {
-  float d0 = linDepth(texture(uDepth, uv).r);
   float cocNear = smoothstep(uFocusDist * 0.48, 1.0, d0);
   float cocFar  = smoothstep(uFocusDist * 16.0, uFocusDist * 95.0, d0);
   float coc = max(cocNear * 0.85, cocFar * 0.55) * uDof;
@@ -577,6 +661,53 @@ void main(){
   }
  } else {
   c = texture(uC, uv).rgb;
+ }
+
+ // Step 2 (Jackmudr Workflow): Layered Bay Morning Mist Scattering + Smooth 4-Tap Volumetric Tyndall God Rays!
+ if (uFxRays > 0.5 && uRaysStr > 0.01) {
+  vec2 ndc = uv * 2.0 - 1.0;
+  vec3 rd = normalize(mat3(uCamM) * vec3(ndc.x * uAsp / uF, ndc.y / uF, -1.0));
+  vec3 sunDir = normalize(uSun);
+  float mu = max(dot(rd, sunDir), 0.0);
+
+  // A. Full-Res Analytical 2-Layer Height-Stratified Bay Morning Mist (zero edge seams around dragon/pier!)
+  if (d0 < 4200.0) {
+   vec3 hitP = uEye + rd * d0;
+   float h0 = max(uEye.y - uWaterY, 0.0);
+   float h1 = max(hitP.y - uWaterY, 0.0);
+   float avgH = 0.5 * (h0 + h1);
+
+   // Stratum 1: Low-altitude coastal sea-surface morning mist ribbon hugging shoreline & Torii islet (y = 0..18m)
+   float drift = 0.80 + 0.20 * sin(hitP.x * 0.016 + uT * 0.24) * cos(hitP.z * 0.014 - uT * 0.17);
+   float seaMist = exp(-avgH / 12.5) * exp(-max(h1 - 2.5, 0.0) / 22.0) * smoothstep(32.0, 165.0, d0) * drift;
+
+   // Stratum 2: Mid-altitude mountain valley atmospheric veil separating mid-ground islets from distant mountain ridge
+   float valleyBand = exp(-pow((h1 - 28.0) / 48.0, 2.0)) * smoothstep(110.0, 390.0, d0);
+
+   float mistAmt = clamp((seaMist * 0.36 + valleyBand * 0.26) * uRaysStr * (0.45 + 0.55 * uHaze), 0.0, 0.54);
+   vec3 mistCool, mistWarm;
+   if (uWorld == 1) {
+    mistCool = vec3(0.08, 0.13, 0.25); mistWarm = vec3(0.36, 0.44, 0.68);
+   } else if (uWorld == 2) {
+    mistCool = vec3(0.56, 0.34, 0.44); mistWarm = vec3(1.32, 0.68, 0.34);
+   } else if (uWorld == 3) {
+    mistCool = vec3(0.68, 0.78, 0.92); mistWarm = vec3(1.18, 0.92, 0.88);
+   } else {
+    mistCool = vec3(0.46, 0.80, 0.92); mistWarm = vec3(1.24, 1.06, 0.80); // Shinkai turquoise-gold coastal morning mist!
+   }
+   vec3 mistCol = mix(mistCool, mistWarm, pow(mu, 2.8) * 0.74 + 0.12);
+   c = mix(c, mistCol, mistAmt);
+  }
+
+  // B. Velvety 4-Tap Tent-Filtered Half-Res Volumetric Tyndall God Rays!
+  vec2 rp = uPx * 2.4;
+  vec3 rays = (
+   texture(uRays, uv + vec2(-rp.x, -rp.y)).rgb +
+   texture(uRays, uv + vec2( rp.x, -rp.y)).rgb +
+   texture(uRays, uv + vec2(-rp.x,  rp.y)).rgb +
+   texture(uRays, uv + vec2( rp.x,  rp.y)).rgb
+  ) * 0.25;
+  c += rays;
  }
 
  if (uPostOn > 0.5) {
@@ -2570,11 +2701,13 @@ const WORLDS = {
 const fx = {
  water: true,
  shadow: true,
+ godrays: true,
  bokeh: true,
  clouds: true,
  komorebi: true,
  post: true,
  sunEl: 34,
+ raysStr: 1.0,
  haze: 1.0,
  clarity: 1.0,
  bokehStr: 1.0,
@@ -2634,16 +2767,18 @@ function showBanner(text) {
 function syncStudioUI() {
  document.getElementById('fxWater').checked = fx.water;
  document.getElementById('fxShadow').checked = fx.shadow;
+ document.getElementById('fxRays').checked = fx.godrays;
  document.getElementById('fxBokeh').checked = fx.bokeh;
  document.getElementById('fxClouds').checked = fx.clouds;
  document.getElementById('fxKomorebi').checked = fx.komorebi;
  document.getElementById('fxPost').checked = fx.post;
  document.getElementById('slSun').value = fx.sunEl; document.getElementById('valSun').textContent = fx.sunEl + '°';
+ document.getElementById('slRays').value = fx.raysStr; document.getElementById('valRays').textContent = fx.raysStr.toFixed(2);
  document.getElementById('slHaze').value = fx.haze; document.getElementById('valHaze').textContent = fx.haze.toFixed(2);
  document.getElementById('slClarity').value = fx.clarity; document.getElementById('valClarity').textContent = fx.clarity.toFixed(2);
  document.getElementById('slBokeh').value = fx.bokehStr; document.getElementById('valBokeh').textContent = fx.bokehStr.toFixed(2);
  document.getElementById('slDof').value = fx.dof; document.getElementById('valDof').textContent = fx.dof.toFixed(2);
- const allOn = fx.water && fx.shadow && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
+ const allOn = fx.water && fx.shadow && fx.godrays && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
  fx.isAfter = allOn;
  const bComp = document.getElementById('bCompare');
  bComp.textContent = allOn ? '✨ After 電影畫質' : '⬜ Before 原版背景';
@@ -2653,7 +2788,7 @@ function syncStudioUI() {
 }
 
 function setCompareMode(after) {
- fx.water = after; fx.shadow = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
+ fx.water = after; fx.shadow = after; fx.godrays = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
  fx.isAfter = after;
  syncStudioUI();
  showBanner(after ? '✨ After：KanaWorks 電影級光影全開' : '⬜ Before：未調校原版「青い床」背景');
@@ -2676,8 +2811,8 @@ function spawnWorld(id) {
  showBanner('🐉 ' + w.name);
 }
 
-// ======================== RENDER TARGETS (WITH PLANAR REFLECTION & READABLE DEPTH) ========================
-let W = 1280, H = 720, rtScene, rtRefl, rtB0, rtB1, rtU0;
+// ======================== RENDER TARGETS (WITH PLANAR REFLECTION, HALF-RES GOD RAYS & READABLE DEPTH) ========================
+let W = 1280, H = 720, rtScene, rtRefl, rtRays, rtB0, rtB1, rtU0;
 function resize() {
  const dpr = min(window.devicePixelRatio || 1, 1.5) * st.resScale;
  W = max(320, Math.round(cv.clientWidth * dpr / 2) * 2);
@@ -2687,12 +2822,14 @@ function resize() {
  if (!rtScene) {
   rtScene = new RT(W, H, 2);
   rtRefl  = new RT(rw, rh, 1);
+  rtRays  = new RT(rw, rh, 0);
   rtB0 = new RT(rw, rh, 0);
   rtB1 = new RT(max(120, W >> 2), max(68, H >> 2), 0);
   rtU0 = new RT(rw, rh, 0);
  } else {
   rtScene.alloc(W, H);
   rtRefl.alloc(rw, rh);
+  rtRays.alloc(rw, rh);
   rtB0.alloc(rw, rh);
   rtB1.alloc(max(120, W >> 2), max(68, H >> 2));
   rtU0.alloc(rw, rh);
@@ -3006,8 +3143,20 @@ function render(dt) {
   gl.depthMask(true); gl.disable(gl.BLEND);
  }
 
- // ---- PASS 2: DUAL-KAWASE HDR BLOOM + DEPTH-OF-FIELD BOKEH + ACES SHINKAI GRADING ----
+ // ---- PASS 2: HALF-RES VOLUMETRIC GOD RAYS + DUAL-KAWASE HDR BLOOM + LAYERED BAY MIST + ACES GRADING ----
  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+ if (fx.godrays && fx.raysStr > 0.01) {
+  const camFwd = [-camW[8], -camW[9], -camW[10]];
+  const sx = V.dot(sun, camRt), sy = V.dot(sun, camUp), sz = V.dot(sun, camFwd);
+  const sunVis = sstep(0.05, 0.45, sz);
+  const denom = max(sz, 0.18);
+  const sunUV = [0.5 + 0.5 * (sx * F / (asp * denom)), 0.5 + 0.5 * (sy * F / denom)];
+  rtRays.bind();
+  fsq(pGodRays, {
+   uDepth: rtScene.depthTex, uCamM: camW, uSun: sun, uSunUV: sunUV, uSunVis: sunVis,
+   uF: F, uAsp: asp, uT: st.t, uRaysStr: fx.raysStr, uWorld: w.idx
+  });
+ }
  if (fx.post) {
   rtB0.bind(); fsq(pBloomDown, { uC: rtScene.tex, uPx: [1 / W, 1 / H], uTh: 1.02 });
   rtB1.bind(); fsq(pBloomDown, { uC: rtB0.tex, uPx: [1 / rtB0.w, 1 / rtB0.h], uTh: 0.0 });
@@ -3015,9 +3164,13 @@ function render(dt) {
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
  fsq(pFinal, {
-  uC: rtScene.tex, uB: rtU0.tex, uDepth: rtScene.depthTex, uPx: [1 / W, 1 / H],
+  uC: rtScene.tex, uB: rtU0.tex, uDepth: rtScene.depthTex, uRays: rtRays.tex,
+  uCamM: camW, uEye: camPos, uSun: sun, uPx: [1 / W, 1 / H],
   uBloom: w.bloom, uBoost: st.boost, uVig: 0.20, uSat: 1.10,
-  uDof: fx.dof, uFocusDist: backDist + 2.5, uPostOn: fx.post ? 1.0 : 0.0, uWorld: w.idx
+  uDof: fx.dof, uFocusDist: backDist + 2.5, uPostOn: fx.post ? 1.0 : 0.0,
+  uF: F, uAsp: asp, uT: st.t, uWaterY: wd.water ? wd.water.waterY : 0.0,
+  uFxRays: fx.godrays ? 1.0 : 0.0, uRaysStr: fx.raysStr, uHaze: fx.clouds ? fx.haze : 0.45,
+  uWorld: w.idx
  });
 }
 
@@ -3097,7 +3250,7 @@ document.getElementById('bStudio').addEventListener('click', () => toggleStudio(
 document.getElementById('btnBefore').addEventListener('click', () => setCompareMode(false));
 document.getElementById('btnAfter').addEventListener('click', () => setCompareMode(true));
 
-for (const [id, key] of [['fxWater','water'],['fxShadow','shadow'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
+for (const [id, key] of [['fxWater','water'],['fxShadow','shadow'],['fxRays','godrays'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
  document.getElementById(id).addEventListener('change', e => { fx[key] = e.target.checked; syncStudioUI(); });
 }
 const bindSlider = (id, key, valId, fmt) => {
@@ -3107,6 +3260,7 @@ const bindSlider = (id, key, valId, fmt) => {
  });
 };
 bindSlider('slSun', 'sunEl', 'valSun', v => Math.round(v) + '°');
+bindSlider('slRays', 'raysStr', 'valRays', v => v.toFixed(2));
 bindSlider('slHaze', 'haze', 'valHaze', v => v.toFixed(2));
 bindSlider('slClarity', 'clarity', 'valClarity', v => v.toFixed(2));
 bindSlider('slBokeh', 'bokehStr', 'valBokeh', v => v.toFixed(2));
@@ -3124,11 +3278,12 @@ window.DK_API = {
  spawnWorld,
  setCompare: setCompareMode,
  setShadow: v => { fx.shadow = !!v; syncStudioUI(); },
+ setGodRays: v => { fx.godrays = !!v; syncStudioUI(); },
  setStudio: toggleStudio,
  setBreath: v => { mouse.breath = !!v; },
  setPose: (pos, yaw, pitch) => { st.pos = pos.slice(); st.yaw = yaw; st.pitch = pitch; },
  setSunEl: v => { fx.sunEl = v; syncStudioUI(); },
- getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, shadow: fx.shadow, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
+ getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, shadow: fx.shadow, godrays: fx.godrays, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
 };
 
 syncStudioUI();

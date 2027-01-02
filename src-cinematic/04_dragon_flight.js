@@ -438,11 +438,13 @@ const WORLDS = {
 const fx = {
  water: true,
  shadow: true,
+ godrays: true,
  bokeh: true,
  clouds: true,
  komorebi: true,
  post: true,
  sunEl: 34,
+ raysStr: 1.0,
  haze: 1.0,
  clarity: 1.0,
  bokehStr: 1.0,
@@ -502,16 +504,18 @@ function showBanner(text) {
 function syncStudioUI() {
  document.getElementById('fxWater').checked = fx.water;
  document.getElementById('fxShadow').checked = fx.shadow;
+ document.getElementById('fxRays').checked = fx.godrays;
  document.getElementById('fxBokeh').checked = fx.bokeh;
  document.getElementById('fxClouds').checked = fx.clouds;
  document.getElementById('fxKomorebi').checked = fx.komorebi;
  document.getElementById('fxPost').checked = fx.post;
  document.getElementById('slSun').value = fx.sunEl; document.getElementById('valSun').textContent = fx.sunEl + '°';
+ document.getElementById('slRays').value = fx.raysStr; document.getElementById('valRays').textContent = fx.raysStr.toFixed(2);
  document.getElementById('slHaze').value = fx.haze; document.getElementById('valHaze').textContent = fx.haze.toFixed(2);
  document.getElementById('slClarity').value = fx.clarity; document.getElementById('valClarity').textContent = fx.clarity.toFixed(2);
  document.getElementById('slBokeh').value = fx.bokehStr; document.getElementById('valBokeh').textContent = fx.bokehStr.toFixed(2);
  document.getElementById('slDof').value = fx.dof; document.getElementById('valDof').textContent = fx.dof.toFixed(2);
- const allOn = fx.water && fx.shadow && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
+ const allOn = fx.water && fx.shadow && fx.godrays && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
  fx.isAfter = allOn;
  const bComp = document.getElementById('bCompare');
  bComp.textContent = allOn ? '✨ After 電影畫質' : '⬜ Before 原版背景';
@@ -521,7 +525,7 @@ function syncStudioUI() {
 }
 
 function setCompareMode(after) {
- fx.water = after; fx.shadow = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
+ fx.water = after; fx.shadow = after; fx.godrays = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
  fx.isAfter = after;
  syncStudioUI();
  showBanner(after ? '✨ After：KanaWorks 電影級光影全開' : '⬜ Before：未調校原版「青い床」背景');
@@ -544,8 +548,8 @@ function spawnWorld(id) {
  showBanner('🐉 ' + w.name);
 }
 
-// ======================== RENDER TARGETS (WITH PLANAR REFLECTION & READABLE DEPTH) ========================
-let W = 1280, H = 720, rtScene, rtRefl, rtB0, rtB1, rtU0;
+// ======================== RENDER TARGETS (WITH PLANAR REFLECTION, HALF-RES GOD RAYS & READABLE DEPTH) ========================
+let W = 1280, H = 720, rtScene, rtRefl, rtRays, rtB0, rtB1, rtU0;
 function resize() {
  const dpr = min(window.devicePixelRatio || 1, 1.5) * st.resScale;
  W = max(320, Math.round(cv.clientWidth * dpr / 2) * 2);
@@ -555,12 +559,14 @@ function resize() {
  if (!rtScene) {
   rtScene = new RT(W, H, 2);
   rtRefl  = new RT(rw, rh, 1);
+  rtRays  = new RT(rw, rh, 0);
   rtB0 = new RT(rw, rh, 0);
   rtB1 = new RT(max(120, W >> 2), max(68, H >> 2), 0);
   rtU0 = new RT(rw, rh, 0);
  } else {
   rtScene.alloc(W, H);
   rtRefl.alloc(rw, rh);
+  rtRays.alloc(rw, rh);
   rtB0.alloc(rw, rh);
   rtB1.alloc(max(120, W >> 2), max(68, H >> 2));
   rtU0.alloc(rw, rh);
@@ -874,8 +880,20 @@ function render(dt) {
   gl.depthMask(true); gl.disable(gl.BLEND);
  }
 
- // ---- PASS 2: DUAL-KAWASE HDR BLOOM + DEPTH-OF-FIELD BOKEH + ACES SHINKAI GRADING ----
+ // ---- PASS 2: HALF-RES VOLUMETRIC GOD RAYS + DUAL-KAWASE HDR BLOOM + LAYERED BAY MIST + ACES GRADING ----
  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+ if (fx.godrays && fx.raysStr > 0.01) {
+  const camFwd = [-camW[8], -camW[9], -camW[10]];
+  const sx = V.dot(sun, camRt), sy = V.dot(sun, camUp), sz = V.dot(sun, camFwd);
+  const sunVis = sstep(0.05, 0.45, sz);
+  const denom = max(sz, 0.18);
+  const sunUV = [0.5 + 0.5 * (sx * F / (asp * denom)), 0.5 + 0.5 * (sy * F / denom)];
+  rtRays.bind();
+  fsq(pGodRays, {
+   uDepth: rtScene.depthTex, uCamM: camW, uSun: sun, uSunUV: sunUV, uSunVis: sunVis,
+   uF: F, uAsp: asp, uT: st.t, uRaysStr: fx.raysStr, uWorld: w.idx
+  });
+ }
  if (fx.post) {
   rtB0.bind(); fsq(pBloomDown, { uC: rtScene.tex, uPx: [1 / W, 1 / H], uTh: 1.02 });
   rtB1.bind(); fsq(pBloomDown, { uC: rtB0.tex, uPx: [1 / rtB0.w, 1 / rtB0.h], uTh: 0.0 });
@@ -883,9 +901,13 @@ function render(dt) {
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
  fsq(pFinal, {
-  uC: rtScene.tex, uB: rtU0.tex, uDepth: rtScene.depthTex, uPx: [1 / W, 1 / H],
+  uC: rtScene.tex, uB: rtU0.tex, uDepth: rtScene.depthTex, uRays: rtRays.tex,
+  uCamM: camW, uEye: camPos, uSun: sun, uPx: [1 / W, 1 / H],
   uBloom: w.bloom, uBoost: st.boost, uVig: 0.20, uSat: 1.10,
-  uDof: fx.dof, uFocusDist: backDist + 2.5, uPostOn: fx.post ? 1.0 : 0.0, uWorld: w.idx
+  uDof: fx.dof, uFocusDist: backDist + 2.5, uPostOn: fx.post ? 1.0 : 0.0,
+  uF: F, uAsp: asp, uT: st.t, uWaterY: wd.water ? wd.water.waterY : 0.0,
+  uFxRays: fx.godrays ? 1.0 : 0.0, uRaysStr: fx.raysStr, uHaze: fx.clouds ? fx.haze : 0.45,
+  uWorld: w.idx
  });
 }
 
@@ -965,7 +987,7 @@ document.getElementById('bStudio').addEventListener('click', () => toggleStudio(
 document.getElementById('btnBefore').addEventListener('click', () => setCompareMode(false));
 document.getElementById('btnAfter').addEventListener('click', () => setCompareMode(true));
 
-for (const [id, key] of [['fxWater','water'],['fxShadow','shadow'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
+for (const [id, key] of [['fxWater','water'],['fxShadow','shadow'],['fxRays','godrays'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
  document.getElementById(id).addEventListener('change', e => { fx[key] = e.target.checked; syncStudioUI(); });
 }
 const bindSlider = (id, key, valId, fmt) => {
@@ -975,6 +997,7 @@ const bindSlider = (id, key, valId, fmt) => {
  });
 };
 bindSlider('slSun', 'sunEl', 'valSun', v => Math.round(v) + '°');
+bindSlider('slRays', 'raysStr', 'valRays', v => v.toFixed(2));
 bindSlider('slHaze', 'haze', 'valHaze', v => v.toFixed(2));
 bindSlider('slClarity', 'clarity', 'valClarity', v => v.toFixed(2));
 bindSlider('slBokeh', 'bokehStr', 'valBokeh', v => v.toFixed(2));
@@ -992,11 +1015,12 @@ window.DK_API = {
  spawnWorld,
  setCompare: setCompareMode,
  setShadow: v => { fx.shadow = !!v; syncStudioUI(); },
+ setGodRays: v => { fx.godrays = !!v; syncStudioUI(); },
  setStudio: toggleStudio,
  setBreath: v => { mouse.breath = !!v; },
  setPose: (pos, yaw, pitch) => { st.pos = pos.slice(); st.yaw = yaw; st.pitch = pitch; },
  setSunEl: v => { fx.sunEl = v; syncStudioUI(); },
- getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, shadow: fx.shadow, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
+ getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, shadow: fx.shadow, godrays: fx.godrays, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
 };
 
 syncStudioUI();

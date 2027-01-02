@@ -402,12 +402,94 @@ void main(){
  o = vec4(texture(uB, uv).rgb + s / 16.0 * 0.90, 1.0);
 }`);
 
-// Final compositing with true Depth-of-Field Bokeh Gather + Bloom + Makoto Shinkai Color Grading
+// Half-Resolution Depth-Occluded Volumetric Tyndall God Rays Pass (18 IGN-jittered radial occlusion taps)
+const pGodRays = new Prog('godrays', `
+in vec2 uv;
+uniform sampler2D uDepth;
+uniform mat4 uCamM;
+uniform vec3 uSun;
+uniform vec2 uSunUV;
+uniform float uSunVis, uF, uAsp, uT, uRaysStr;
+uniform int uWorld;
+out vec4 o;
+
+float linDepth(float z){ float n = 0.15, f = 6000.0; return (2.0 * n * f) / (f + n - (z * 2.0 - 1.0) * (f - n)); }
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+void main(){
+ if (uSunVis <= 0.001 || uRaysStr <= 0.001) { o = vec4(0.0); return; }
+ vec2 q = uv * 2.0 - 1.0;
+ vec3 rd = normalize(mat3(uCamM) * vec3(q.x * uAsp / uF, q.y / uF, -1.0));
+ float mu = max(dot(rd, normalize(uSun)), 0.0);
+
+ // Vector from fragment toward projected screen-space sun (handles sun slightly off-screen smoothly!)
+ vec2 toSun = uSunUV - uv;
+ float aspectDist = length(vec2(toSun.x * uAsp, toSun.y));
+ float rayLen = min(length(toSun), 0.72);
+ vec2 dirUV = toSun / max(length(toSun), 1e-4);
+
+ const int STEPS = 18;
+ float stepLen = rayLen / float(STEPS);
+ float jitter = ign(gl_FragCoord.xy + fract(uT * 7.13) * 19.0);
+
+ float illum = 0.0;
+ float weight = 1.0;
+ for (int i = 0; i < STEPS; i++) {
+  float fi = (float(i) + jitter) * stepLen;
+  vec2 sUV = uv + dirUV * fi;
+  float openSky = 1.0;
+  if (sUV.x >= 0.0 && sUV.x <= 1.0 && sUV.y >= 0.0 && sUV.y <= 1.0) {
+   float ds = linDepth(texture(uDepth, sUV).r);
+   // Foreground Torii Gate, pine canopies, pergola beams & dragon strongly carve light shafts;
+   // mountain saddles partially transmit grazing shafts; pure sky transmits 100%!
+   float midOpen = smoothstep(52.0, 210.0, ds);
+   float farOpen = smoothstep(580.0, 2800.0, ds);
+   openSky = midOpen * (0.48 + 0.52 * farOpen);
+  }
+  illum += openSky * weight;
+  weight *= 0.915;
+ }
+ illum /= 9.8;
+
+ // Organic volumetric shaft curtains radiating from sun center (Makoto Shinkai / Tyndall filaments)
+ float ang = atan(uv.y - uSunUV.y, (uv.x - uSunUV.x) * uAsp);
+ float shafts = 0.52
+  + 0.24 * sin(ang * 11.0 + uT * 0.16)
+  + 0.15 * sin(ang * 23.0 - uT * 0.11 + 1.4)
+  + 0.09 * sin(ang * 39.0 + uT * 0.08 + 2.8);
+ shafts = clamp(shafts, 0.22, 1.0);
+
+ // Physical Mie forward-scatter envelope + smooth radial falloff
+ float radial = exp(-aspectDist * 1.15) * (0.32 + 0.68 * pow(mu, 3.0));
+ // Gentle depth gate: keep dragon's closest silhouette clean while letting shafts wash over Torii, bay & mountains
+ float dSelf = linDepth(texture(uDepth, uv).r);
+ float selfAtten = mix(0.28, 1.0, smoothstep(4.0, 38.0, dSelf));
+
+ float intensity = illum * shafts * radial * uSunVis * uRaysStr * selfAtten;
+
+ // World-adaptive Makoto Shinkai Tyndall palette
+ vec3 coreCol, edgeCol;
+ if (uWorld == 1) {
+  coreCol = vec3(0.56, 0.72, 1.18); edgeCol = vec3(0.22, 0.34, 0.68); // Moonlight silver-indigo shafts
+ } else if (uWorld == 2) {
+  coreCol = vec3(1.52, 0.78, 0.34); edgeCol = vec3(1.05, 0.44, 0.36); // Sunset blazing amber shafts
+ } else if (uWorld == 3) {
+  coreCol = vec3(1.26, 1.02, 0.78); edgeCol = vec3(0.95, 0.72, 0.86); // Warm blossom rose-gold shafts
+ } else {
+  coreCol = vec3(1.28, 1.08, 0.72); edgeCol = vec3(0.46, 0.84, 1.02); // Summer Torii Bay gold-to-cyan Tyndall rays!
+ }
+ vec3 col = mix(edgeCol, coreCol, pow(mu, 2.2) * 0.75 + 0.25) * intensity * 0.68;
+ o = vec4(col, intensity);
+}`);
+
+// Final compositing with DoF Bokeh Gather + Layered Coastal Morning Mist + Volumetric God Rays + Bloom + ACES Grading
 const pFinal = new Prog('final', `
 in vec2 uv;
-uniform sampler2D uC, uB, uDepth;
+uniform sampler2D uC, uB, uDepth, uRays;
+uniform mat4 uCamM;
+uniform vec3 uEye, uSun;
 uniform vec2 uPx;
-uniform float uBloom, uBoost, uVig, uSat, uDof, uFocusDist, uPostOn;
+uniform float uBloom, uBoost, uVig, uSat, uDof, uFocusDist, uPostOn, uF, uAsp, uT, uWaterY, uFxRays, uRaysStr, uHaze;
 uniform int uWorld;
 out vec4 o;
 
@@ -416,9 +498,9 @@ float linDepth(float z){ float n = 0.15, f = 6000.0; return (2.0 * n * f) / (f +
 
 void main(){
  vec2 q = uv - 0.5; float r2 = dot(q, q);
+ float d0 = linDepth(texture(uDepth, uv).r);
  vec3 c;
  if (uPostOn > 0.5 && uDof > 0.02) {
-  float d0 = linDepth(texture(uDepth, uv).r);
   float cocNear = smoothstep(uFocusDist * 0.48, 1.0, d0);
   float cocFar  = smoothstep(uFocusDist * 16.0, uFocusDist * 95.0, d0);
   float coc = max(cocNear * 0.85, cocFar * 0.55) * uDof;
@@ -445,6 +527,53 @@ void main(){
   }
  } else {
   c = texture(uC, uv).rgb;
+ }
+
+ // Step 2 (Jackmudr Workflow): Layered Bay Morning Mist Scattering + Smooth 4-Tap Volumetric Tyndall God Rays!
+ if (uFxRays > 0.5 && uRaysStr > 0.01) {
+  vec2 ndc = uv * 2.0 - 1.0;
+  vec3 rd = normalize(mat3(uCamM) * vec3(ndc.x * uAsp / uF, ndc.y / uF, -1.0));
+  vec3 sunDir = normalize(uSun);
+  float mu = max(dot(rd, sunDir), 0.0);
+
+  // A. Full-Res Analytical 2-Layer Height-Stratified Bay Morning Mist (zero edge seams around dragon/pier!)
+  if (d0 < 4200.0) {
+   vec3 hitP = uEye + rd * d0;
+   float h0 = max(uEye.y - uWaterY, 0.0);
+   float h1 = max(hitP.y - uWaterY, 0.0);
+   float avgH = 0.5 * (h0 + h1);
+
+   // Stratum 1: Low-altitude coastal sea-surface morning mist ribbon hugging shoreline & Torii islet (y = 0..18m)
+   float drift = 0.80 + 0.20 * sin(hitP.x * 0.016 + uT * 0.24) * cos(hitP.z * 0.014 - uT * 0.17);
+   float seaMist = exp(-avgH / 12.5) * exp(-max(h1 - 2.5, 0.0) / 22.0) * smoothstep(32.0, 165.0, d0) * drift;
+
+   // Stratum 2: Mid-altitude mountain valley atmospheric veil separating mid-ground islets from distant mountain ridge
+   float valleyBand = exp(-pow((h1 - 28.0) / 48.0, 2.0)) * smoothstep(110.0, 390.0, d0);
+
+   float mistAmt = clamp((seaMist * 0.36 + valleyBand * 0.26) * uRaysStr * (0.45 + 0.55 * uHaze), 0.0, 0.54);
+   vec3 mistCool, mistWarm;
+   if (uWorld == 1) {
+    mistCool = vec3(0.08, 0.13, 0.25); mistWarm = vec3(0.36, 0.44, 0.68);
+   } else if (uWorld == 2) {
+    mistCool = vec3(0.56, 0.34, 0.44); mistWarm = vec3(1.32, 0.68, 0.34);
+   } else if (uWorld == 3) {
+    mistCool = vec3(0.68, 0.78, 0.92); mistWarm = vec3(1.18, 0.92, 0.88);
+   } else {
+    mistCool = vec3(0.46, 0.80, 0.92); mistWarm = vec3(1.24, 1.06, 0.80); // Shinkai turquoise-gold coastal morning mist!
+   }
+   vec3 mistCol = mix(mistCool, mistWarm, pow(mu, 2.8) * 0.74 + 0.12);
+   c = mix(c, mistCol, mistAmt);
+  }
+
+  // B. Velvety 4-Tap Tent-Filtered Half-Res Volumetric Tyndall God Rays!
+  vec2 rp = uPx * 2.4;
+  vec3 rays = (
+   texture(uRays, uv + vec2(-rp.x, -rp.y)).rgb +
+   texture(uRays, uv + vec2( rp.x, -rp.y)).rgb +
+   texture(uRays, uv + vec2(-rp.x,  rp.y)).rgb +
+   texture(uRays, uv + vec2( rp.x,  rp.y)).rgb
+  ) * 0.25;
+  c += rays;
  }
 
  if (uPostOn > 0.5) {
