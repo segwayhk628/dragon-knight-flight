@@ -364,8 +364,16 @@ gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 36,
 gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 36, 28);
 gl.bindVertexArray(null);
 
-const trails = [[], []], fireParts = [], steamParts = [];
+const trails = [[], []], skimRibbons = [[], []], fireParts = [], steamParts = [], sprayParts = [];
+const skimRipples = Array.from({ length: 6 }, () => ({ x: 0, z: 0, age: 9, str: 0 }));
+const skimRipBuf = new Float32Array(24);
+let skimRipIdx = 0, skimRipTimer = 0;
 const fireLight = { on: 0, p: [0,0,0], c: [0,0,0] };
+function clearSkimFX() {
+ skimRibbons[0].length = 0; skimRibbons[1].length = 0; sprayParts.length = 0;
+ for (let i = 0; i < 6; i++) { skimRipples[i].age = 9; skimRipples[i].str = 0; }
+ skimRipBuf.fill(0);
+}
 function fxPush(p, c, u) {
  if (fxNV >= 7000) return;
  const o = fxNV++ * 9;
@@ -393,7 +401,10 @@ function initSFX() {
   const fs = ctx.createBufferSource(); fs.buffer = buf; fs.loop = true;
   const ff = ctx.createBiquadFilter(); ff.type = 'lowpass'; ff.frequency.value = 600;
   const fg = ctx.createGain(); fg.gain.value = 0; fs.connect(ff); ff.connect(fg); fg.connect(master); fs.start();
-  sfx = { ctx, master, wf, wg, ff, fg };
+  const ss = ctx.createBufferSource(); ss.buffer = buf; ss.loop = true;
+  const sf = ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1850; sf.Q.value = 0.85;
+  const sg = ctx.createGain(); sg.gain.value = 0; ss.connect(sf); sf.connect(sg); sg.connect(master); ss.start();
+  sfx = { ctx, master, wf, wg, ff, fg, sf, sg };
  } catch {}
 }
 function chimeRing() {
@@ -439,6 +450,7 @@ const fx = {
  water: true,
  shadow: true,
  godrays: true,
+ skim: true,
  bokeh: true,
  clouds: true,
  komorebi: true,
@@ -505,6 +517,7 @@ function syncStudioUI() {
  document.getElementById('fxWater').checked = fx.water;
  document.getElementById('fxShadow').checked = fx.shadow;
  document.getElementById('fxRays').checked = fx.godrays;
+ document.getElementById('fxSkim').checked = fx.skim;
  document.getElementById('fxBokeh').checked = fx.bokeh;
  document.getElementById('fxClouds').checked = fx.clouds;
  document.getElementById('fxKomorebi').checked = fx.komorebi;
@@ -515,7 +528,7 @@ function syncStudioUI() {
  document.getElementById('slClarity').value = fx.clarity; document.getElementById('valClarity').textContent = fx.clarity.toFixed(2);
  document.getElementById('slBokeh').value = fx.bokehStr; document.getElementById('valBokeh').textContent = fx.bokehStr.toFixed(2);
  document.getElementById('slDof').value = fx.dof; document.getElementById('valDof').textContent = fx.dof.toFixed(2);
- const allOn = fx.water && fx.shadow && fx.godrays && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
+ const allOn = fx.water && fx.shadow && fx.godrays && fx.skim && fx.bokeh && fx.clouds && fx.komorebi && fx.post;
  fx.isAfter = allOn;
  const bComp = document.getElementById('bCompare');
  bComp.textContent = allOn ? '✨ After 電影畫質' : '⬜ Before 原版背景';
@@ -525,7 +538,8 @@ function syncStudioUI() {
 }
 
 function setCompareMode(after) {
- fx.water = after; fx.shadow = after; fx.godrays = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
+ fx.water = after; fx.shadow = after; fx.godrays = after; fx.skim = after; fx.bokeh = after; fx.clouds = after; fx.komorebi = after; fx.post = after;
+ if (!after) clearSkimFX();
  fx.isAfter = after;
  syncStudioUI();
  showBanner(after ? '✨ After：KanaWorks 電影級光影全開' : '⬜ Before：未調校原版「青い床」背景');
@@ -536,7 +550,7 @@ function spawnWorld(id) {
  const w = WORLDS[id];
  st.score = 0; st.boost = 0; st.breath = 0; st.ringBoost = 0; st.roll = 0;
  st.bankSmooth = 0; st.pitchSmooth = 0; st.speed = w.baseSpd;
- trails[0].length = 0; trails[1].length = 0; fireParts.length = 0; steamParts.length = 0;
+ trails[0].length = 0; trails[1].length = 0; fireParts.length = 0; steamParts.length = 0; clearSkimFX();
  cape.ready = false;
  if (id === 'W') { st.pos = [2, 13.8, 128]; st.yaw = -0.06; st.pitch = -0.04; st.ferryX = 36; }
  else if (id === 'E') { st.pos = [44, 72, 640]; st.yaw = 0.04; st.pitch = -0.07; }
@@ -773,6 +787,87 @@ function render(dt) {
   if (tr.length && V.len(V.sub(p, tr[0].p)) > 25) tr.length = 0;
   tr.unshift({ p }); if (tr.length > 26) tr.pop();
  }
+
+ // Step 3 (Jackmudr Workflow): Low-Altitude Dragon Water-Skim Ripples, Twin Rooster-Tail Spray Curtains & Droplets!
+ let skimK = 0;
+ for (let i = 0; i < 6; i++) {
+  const rp = skimRipples[i];
+  if (rp.str > 0.005) {
+   rp.age += dt;
+   if (rp.age > 2.6) rp.str = 0;
+  }
+  const o = i * 4;
+  skimRipBuf[o] = rp.x; skimRipBuf[o + 1] = rp.z; skimRipBuf[o + 2] = rp.age; skimRipBuf[o + 3] = fx.skim ? rp.str : 0;
+ }
+ if (wd.water && fx.skim && fx.water) {
+  const wy = wd.water.waterY;
+  const altW = st.pos[1] - wy;
+  const overWater = st.worldId !== 'W' || bayH(st.pos[0], st.pos[2]) < 1.2;
+  if (altW < 14.5 && overWater) {
+   skimK = sstep(14.5, 3.0, altW) * clamp(st.speed / 20.0, 0.55, 1.35);
+   skimRipTimer -= dt;
+   if (skimRipTimer <= 0 && skimK > 0.12) {
+    skimRipTimer = 0.24;
+    const rp = skimRipples[skimRipIdx];
+    const mode = skimRipIdx % 3;
+    skimRipIdx = (skimRipIdx + 1) % 6;
+    if (mode === 0) {
+     // Forward bow/downwash expanding concentric ripple ring right in front of the dragon!
+     rp.x = st.pos[0] + dFwd[0] * 7.2; rp.z = st.pos[2] + dFwd[2] * 7.2; rp.str = skimK * 1.15;
+    } else if (mode === 1) {
+     rp.x = wL[0] + dFwd[0] * 4.5; rp.z = wL[2] + dFwd[2] * 4.5; rp.str = skimK * 0.96;
+    } else {
+     rp.x = wR[0] + dFwd[0] * 4.5; rp.z = wR[2] + dFwd[2] * 4.5; rp.str = skimK * 0.96;
+    }
+    rp.age = 0.02;
+   }
+   // Twin rising sea-spray rooster-tail ribbons anchored on water beneath left & right wingtips!
+   for (let s = 0; s < 2; s++) {
+    const rb = skimRibbons[s], tip = s ? wR : wL, dirS = s ? 1 : -1;
+    const bot = [tip[0] + dRt[0] * dirS * 0.45, wy + 0.08, tip[2] + dRt[2] * dirS * 0.45];
+    const top = [bot[0] + dRt[0] * dirS * (1.35 + skimK * 0.9), wy + 0.45 + skimK * 2.15, bot[2] + dRt[2] * dirS * (1.35 + skimK * 0.9)];
+    if (rb.length && V.len(V.sub(bot, rb[0].bot)) > 24) rb.length = 0;
+    rb.unshift({ bot, top, k: skimK });
+    if (rb.length > 20) rb.pop();
+   }
+   // Billowing sunlit water-spray mist puffs & arcing sea droplets kicked up from both wingtips + downwash!
+   const nEmit = skimK > 0.45 ? 3 : 2;
+   for (let k = 0; k < nEmit; k++) {
+    if (sprayParts.length > 130) sprayParts.shift();
+    const side = k === 0 ? -1 : k === 1 ? 1 : (Math.random() < 0.5 ? -1 : 1);
+    const baseTip = side < 0 ? wL : wR;
+    const isDrop = k === 2;
+    const px = baseTip[0] + dFwd[0] * (1.8 + Math.random() * 2.8) + dRt[0] * side * (0.4 + Math.random() * 0.8);
+    const pz = baseTip[2] + dFwd[2] * (1.8 + Math.random() * 2.8) + dRt[2] * side * (0.4 + Math.random() * 0.8);
+    const outSpd = (3.8 + Math.random() * 5.8) * skimK * side;
+    const upSpd = (isDrop ? (5.2 + Math.random() * 4.8) : (2.6 + Math.random() * 3.4)) * skimK;
+    sprayParts.push({
+     p: [px, wy + 0.20, pz],
+     v: [st.vel[0] * 0.36 + dRt[0] * outSpd, upSpd, st.vel[2] * 0.36 + dRt[2] * outSpd],
+     age: 0, life: isDrop ? (0.45 + Math.random() * 0.32) : (0.58 + Math.random() * 0.38),
+     size: isDrop ? (0.18 + Math.random() * 0.16) : (0.52 + Math.random() * 0.42),
+     drop: isDrop
+    });
+   }
+  } else {
+   for (let s = 0; s < 2; s++) if (skimRibbons[s].length) skimRibbons[s].pop();
+  }
+ } else {
+  if (sprayParts.length || skimRibbons[0].length || skimRibbons[1].length) clearSkimFX();
+ }
+ for (let i = sprayParts.length - 1; i >= 0; i--) {
+  const sp = sprayParts[i]; sp.age += dt;
+  if (sp.age >= sp.life) { sprayParts.splice(i, 1); continue; }
+  sp.v[1] -= (sp.drop ? 14.5 : 6.8) * dt;
+  sp.p[0] += sp.v[0] * dt; sp.p[1] += sp.v[1] * dt; sp.p[2] += sp.v[2] * dt;
+  sp.v[0] *= 0.965; sp.v[2] *= 0.965;
+ }
+ if (sfx && sfx.sg) {
+  const now = sfx.ctx.currentTime;
+  sfx.sg.gain.setTargetAtTime(sfxOn ? skimK * 0.22 : 0, now, 0.08);
+  sfx.sf.frequency.setTargetAtTime(1400 + skimK * 1100, now, 0.08);
+ }
+
  const wMouth = M.pt(dragonM, mouthPos), wDir = V.norm(M.dir(dragonM, mouthDir));
  if (st.breath > 0.08) {
   for (let i = 0; i < 4; i++) {
@@ -802,13 +897,14 @@ function render(dt) {
  rtScene.bind([0, 0, 0, 1]);
  drawScenePass(vp, camPos, camW, F, asp, w, wd, sun, sunC, fogC, dragonM, dragShadU, false, -9999.0, 0.0);
 
- // 1b. Optical Depth-Graded Water Mesh + Live Dragon Shadow & Pier Contact Shadow!
+ // 1b. Optical Depth-Graded Water Mesh + Live Dragon Shadow, Pier Contact Shadow & Water-Skim Ripples!
  if (wd.water) {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   pWater.use({
    uVP: vp, uRefl: rtRefl.tex, uEye: camPos, uSun: sun, uSunC: sunC,
    uSky: w.sky, uHor: w.hor, uFogC: fogC, uFerryPos: [st.ferryX, 0.0, -56.0],
    uRes: [W, H], uT: st.t, uFogD: w.fogD, uFxWater: fx.water ? 1.0 : 0.0, uFxShadow: fx.shadow ? 1.0 : 0.0,
+   uFxSkim: fx.skim ? 1.0 : 0.0, uSkimRipples: skimRipBuf,
    uClarity: fx.clarity, uHaze: fx.clouds ? fx.haze : 0.35, uWaterY: wd.water.waterY, uWorld: w.idx,
    ...dragShadU
   });
@@ -831,7 +927,7 @@ function render(dt) {
   gl.depthMask(true); gl.disable(gl.BLEND);
  }
 
- // 1d. Additive World VFX
+ // 1d. Additive World VFX (Wingtip Trails, Water-Skim Rooster-Tail Curtains & Spray, Fire, Steam, Sky Rings)
  fxNV = 0;
  const spdK = clamp((st.speed / w.baseSpd - 0.55) * 0.75 + st.boost * 0.9, 0.14, 1.3);
  for (let s = 0; s < 2; s++) {
@@ -844,6 +940,26 @@ function render(dt) {
    const col = st.boost > 0.15 ? [1.6, 0.95, 0.45] : [0.85, 0.94, 1.15];
    fxQuad(V.mad(a,side,-w0), V.mad(a,side,w0), V.mad(b,side,w1), V.mad(b,side,-w1), [...col,a0],[...col,a0],[...col,a1],[...col,a1], [u0,0],[u0,1],[u1,1],[u1,0]);
   }
+ }
+ // Twin Wingtip Water-Skim Rooster-Tail Spray Curtains!
+ const sprayTint = w.idx === 1 ? [0.55, 0.78, 1.15] : w.idx === 2 ? [1.35, 0.92, 0.68] : [0.88, 1.16, 1.24];
+ for (let s = 0; s < 2; s++) {
+  const rb = skimRibbons[s];
+  for (let i = 0; i < rb.length - 1; i++) {
+   const u0 = i / (rb.length - 1), u1 = (i + 1) / (rb.length - 1);
+   const a0 = (1 - u0) * (1 - u0) * rb[i].k * 0.42;
+   const a1 = (1 - u1) * (1 - u1) * rb[i + 1].k * 0.42;
+   fxQuad(rb[i].bot, rb[i].top, rb[i + 1].top, rb[i + 1].bot, [...sprayTint, a0], [...sprayTint, a0 * 0.6], [...sprayTint, a1 * 0.6], [...sprayTint, a1], [u0, 0.1], [u0, 0.85], [u1, 0.85], [u1, 0.1]);
+  }
+ }
+ // Sparkling Water-Spray Mist Plumes & Sunlit Sea Droplets!
+ for (const sp of sprayParts) {
+  const u = sp.age / sp.life;
+  const r = sp.size * (sp.drop ? (0.85 + u * 0.9) : (0.75 + u * 2.5));
+  const al = -(1 - u) * sin(u * PI) * (sp.drop ? 0.68 : 0.34);
+  const col = sp.drop ? [sprayTint[0] * 1.45, sprayTint[1] * 1.42, sprayTint[2] * 1.38] : sprayTint;
+  const rx = V.mul(camRt, r), ry = V.mul(camUp, r);
+  fxQuad(V.sub(V.sub(sp.p,rx),ry), V.sub(V.add(sp.p,rx),ry), V.add(V.add(sp.p,rx),ry), V.add(V.sub(sp.p,rx),ry), [...col,al],[...col,al],[...col,al],[...col,al], [-1,-1],[1,-1],[1,1],[-1,1]);
  }
  for (const f of fireParts) {
   const u = f.age / f.life, r = f.size * (0.65 + u * 3.4);
@@ -987,8 +1103,8 @@ document.getElementById('bStudio').addEventListener('click', () => toggleStudio(
 document.getElementById('btnBefore').addEventListener('click', () => setCompareMode(false));
 document.getElementById('btnAfter').addEventListener('click', () => setCompareMode(true));
 
-for (const [id, key] of [['fxWater','water'],['fxShadow','shadow'],['fxRays','godrays'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
- document.getElementById(id).addEventListener('change', e => { fx[key] = e.target.checked; syncStudioUI(); });
+for (const [id, key] of [['fxWater','water'],['fxShadow','shadow'],['fxRays','godrays'],['fxSkim','skim'],['fxBokeh','bokeh'],['fxClouds','clouds'],['fxKomorebi','komorebi'],['fxPost','post']]) {
+ document.getElementById(id).addEventListener('change', e => { fx[key] = e.target.checked; if (key === 'skim' && !fx.skim) clearSkimFX(); syncStudioUI(); });
 }
 const bindSlider = (id, key, valId, fmt) => {
  document.getElementById(id).addEventListener('input', e => {
@@ -1016,11 +1132,12 @@ window.DK_API = {
  setCompare: setCompareMode,
  setShadow: v => { fx.shadow = !!v; syncStudioUI(); },
  setGodRays: v => { fx.godrays = !!v; syncStudioUI(); },
+ setSkim: v => { fx.skim = !!v; if (!fx.skim) clearSkimFX(); syncStudioUI(); },
  setStudio: toggleStudio,
  setBreath: v => { mouse.breath = !!v; },
  setPose: (pos, yaw, pitch) => { st.pos = pos.slice(); st.yaw = yaw; st.pitch = pitch; },
  setSunEl: v => { fx.sunEl = v; syncStudioUI(); },
- getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, shadow: fx.shadow, godrays: fx.godrays, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
+ getState: () => ({ world: st.worldId, pos: st.pos, fps: st.fps, isAfter: fx.isAfter, shadow: fx.shadow, godrays: fx.godrays, skim: fx.skim, bokeh: WORLD_DATA[st.worldId]?.bokeh?.count || 0 })
 };
 
 syncStudioUI();

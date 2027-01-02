@@ -790,13 +790,13 @@ void main(){
  }
 }`);
 
-// ======================== OPTICAL DEPTH-GRADED WATER + PLANAR REFLECTION + LIVE DRAGON SHADOW ========================
+// ======================== OPTICAL DEPTH-GRADED WATER + PLANAR REFLECTION + LIVE DRAGON SHADOW & WATER-SKIM WAKE ========================
 const pWater = new Prog('water', GLSL_NOISE + `
 uniform sampler2D uRefl;
 uniform vec3 uEye, uSun, uSunC, uSky, uHor, uFogC, uFerryPos, uDragPos, uDragFwd, uDragRt;
-uniform vec4 uDragAnim;
+uniform vec4 uDragAnim, uSkimRipples[6];
 uniform vec2 uRes;
-uniform float uT, uFogD, uFxWater, uFxShadow, uClarity, uHaze, uWaterY;
+uniform float uT, uFogD, uFxWater, uFxShadow, uFxSkim, uClarity, uHaze, uWaterY;
 uniform int uWorld;
 in vec3 vP;
 in float vDepth;
@@ -837,6 +837,67 @@ void main(){
  float depth = max(0.05, vDepth);
  float amp = (uWorld == 4) ? 1.35 : (uWorld == 1 ? 0.85 : 1.05);
  vec3 N = waveNormal(vP.xz, uT, dist, amp);
+
+ // Step 3 (Jackmudr Workflow): Low-Altitude Dragon Water-Skim Interaction (Expanding Ripple Rings + Kelvin V-Wake + Wingtip Furrows!)
+ float skimFoam = 0.0;
+ float skimTurq = 0.0;
+ if (uFxSkim > 0.5 && dist < 240.0) {
+  vec2 skimGrad = vec2(0.0);
+  // 1) 6 Live Expanding Concentric Wingbeat & Skim Ripple Rings (physically bends reflection normals + crisp crest foam!)
+  for (int i = 0; i < 6; i++) {
+   vec4 rp = uSkimRipples[i];
+   if (rp.w > 0.01) {
+    vec2 dv = vP.xz - rp.xy;
+    float d2 = dot(dv, dv);
+    if (d2 < 1200.0) {
+     float d = sqrt(d2) + 1e-4;
+     float age = rp.z;
+     float rad = 1.6 + age * 14.5;
+     float fade = exp(-age * 1.08) * rp.w;
+     float diff1 = d - rad;
+     float env1 = exp(-diff1 * diff1 * 0.28);
+     float w1 = sin(diff1 * 2.65);
+     float diff2 = d - rad * 0.66;
+     float env2 = exp(-diff2 * diff2 * 0.42) * 0.62;
+     float w2 = sin(diff2 * 3.25);
+     float slope = (cos(diff1 * 2.65) * env1 + cos(diff2 * 3.25) * env2) * fade;
+     skimGrad += (dv / d) * slope * 0.52;
+     float crest = (max(0.0, w1) * env1 + max(0.0, w2) * env2 * 0.8) * fade;
+     skimFoam = max(skimFoam, crest * 0.82);
+     skimTurq = max(skimTurq, (env1 + env2) * fade * 0.55);
+    }
+   }
+  }
+  // 2) Continuous Dragon Low-Altitude V-Wake & Twin Wingtip Vortex Furrows!
+  float dragH = uDragPos.y - uWaterY;
+  float skimProx = smoothstep(16.0, 2.5, dragH);
+  if (skimProx > 0.01) {
+   vec2 fXZ = normalize(vec2(uDragFwd.x, uDragFwd.z) + vec2(1e-5, 0.0));
+   vec2 rXZ = vec2(-fXZ.y, fXZ.x);
+   vec2 rel = vP.xz - uDragPos.xz;
+   float fwdD = dot(rel, fXZ);
+   float side = dot(rel, rXZ);
+   float back = 8.2 - fwdD; // Starts slightly ahead of bow downwash so twin V-arms visibly slice past both wingtips!
+   if (back > -2.0 && back < 58.0 && abs(side) < 30.0) {
+    float spread = 1.65 + max(0.0, back) * 0.42;
+    float edgeDist = abs(abs(side) - spread);
+    float vArm = smoothstep(2.6, 0.25, edgeDist) * smoothstep(56.0, 3.0, back) * smoothstep(-1.5, 4.5, back);
+    // Twin wingtip vortex furrows right beneath left & right wingspan
+    float wSpan = 3.6 + max(0.0, back) * 0.14;
+    float tipDist = abs(abs(side) - wSpan);
+    float tipFurrow = smoothstep(1.65, 0.18, tipDist) * smoothstep(32.0, 1.5, back) * smoothstep(-1.0, 3.5, back);
+    float churn = smoothstep(3.8, 0.3, abs(side)) * smoothstep(34.0, 1.5, back) * smoothstep(0.0, 5.5, back);
+    float wTex = 0.55 + 0.45 * n2(vP.xz * 0.85 - fXZ * uT * 4.5);
+    float wakeVal = max(vArm * 0.88, max(tipFurrow * 0.82, churn * 0.52)) * wTex * skimProx;
+    skimFoam = max(skimFoam, wakeVal);
+    skimTurq = max(skimTurq, (vArm * 0.65 + tipFurrow * 0.60 + churn * 0.45) * skimProx);
+    float sgn = side >= 0.0 ? 1.0 : -1.0;
+    skimGrad += rXZ * sgn * (vArm * 0.48 + tipFurrow * 0.36) * skimProx;
+   }
+  }
+  N = normalize(vec3(N.x - skimGrad.x, N.y, N.z - skimGrad.y));
+ }
+
  float nv = max(dot(N, V), 0.02);
 
  vec2 scrUV = gl_FragCoord.xy / uRes;
@@ -874,6 +935,7 @@ void main(){
   float spec = pow(sat(dot(N, H)), 220.0) * 3.8 + pow(sat(dot(N, H)), 26.0) * 0.22;
   waterCol += uSunC * spec * (1.0 - dShad * 0.88);
   waterCol *= (1.0 - dShad * 0.62);
+  waterCol = mix(waterCol, vec3(0.55, 0.72, 0.96), clamp(skimFoam * 0.75, 0.0, 0.82));
  } else {
   vec2 refractP = vP.xz + N.xz * min(depth * 0.45, 3.2);
   float sandN = fbm2(refractP * 0.18);
@@ -890,7 +952,7 @@ void main(){
   vec3 deepTint    = (uWorld == 4) ? vec3(0.014, 0.14, 0.20) : vec3(0.010, 0.10, 0.28);
   float sss = pow(sat(dot(V, -sun + N * 0.55)), 4.0) * (0.28 + 0.72 * exp(-depth * 0.08)) * (1.0 - dShad * 0.82);
   vec3 bodyCol = mix(deepTint, shallowTint, exp(-depth * 0.10 / clarity)) * (1.0 - dShad * 0.74) * mix(0.62, 1.0, pierShad);
-  bodyCol += vec3(0.04, 0.44, 0.50) * sss * 0.62;
+  bodyCol += vec3(0.04, 0.44, 0.50) * sss * 0.62 + vec3(0.08, 0.56, 0.62) * skimTurq * 0.48;
   vec3 refracted = mix(bodyCol, seabed, absorb);
 
   waterCol = mix(refracted, reflCol * 0.94 * (1.0 - dShad * 0.58), clamp(fresnel * 0.86 + 0.04, 0.0, 0.90));
@@ -904,6 +966,7 @@ void main(){
   float waveLap = sin(depth * 4.5 - uT * 2.8 + foamNoise * 4.0) * 0.5 + 0.5;
   float foam = sat(shoreBand * (0.55 + 0.55 * foamNoise) * (0.45 + 0.55 * waveLap));
   foam = max(foam, smoothstep(0.62, 0.04, depth) * 0.85);
+  foam = max(foam, skimFoam);
 
   if (uWorld == 0) {
    vec2 rel = vP.xz - uFerryPos.xz;
@@ -921,8 +984,8 @@ void main(){
    float rapid = smoothstep(0.58, 0.82, fbm2(vP.xz * 0.32 + vec2(0.0, uT * 1.8)));
    foam = max(foam, rapid * 0.42);
   }
-  vec3 foamCol = mix(vec3(0.76, 0.88, 0.94), vec3(1.15, 1.14, 1.10), sat(sun.y * 1.8)) * (1.0 - dShad * 0.55) * mix(0.68, 1.0, pierShad);
-  waterCol = mix(waterCol, foamCol, clamp(foam, 0.0, 0.92));
+  vec3 foamCol = mix(vec3(0.76, 0.88, 0.94), vec3(1.18, 1.16, 1.12), sat(sun.y * 1.8)) * (1.0 - dShad * 0.45) * mix(0.68, 1.0, pierShad);
+  waterCol = mix(waterCol, foamCol, clamp(foam, 0.0, 0.94));
  }
 
  float fog = 1.0 - exp(-dist * uFogD * uHaze * 0.72);
